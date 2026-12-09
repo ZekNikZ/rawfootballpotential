@@ -41,6 +41,7 @@ import { tradeBreakdown } from "./info/trade-breakdown";
 import { HttpError, sendCacheable } from "./lib/http";
 import { leagueBySlug, seasonById } from "./lib/leagues";
 import { standingsWithOdds } from "./info/playoff-odds";
+import { seasonPlayoffPaths } from "./info/playoff-paths";
 import { exportConfigBundle } from "@rfp/ingest";
 import { registerAdmin } from "./admin";
 import { RateLimiter } from "./auth/rate-limit";
@@ -66,6 +67,9 @@ const REQUIREMENT_FLAG = {
 
 const idParam = z.coerce.number().int().positive();
 const weekQuery = z.object({ week: z.coerce.number().int().min(1).max(30).optional() });
+
+/** "As of" week for replays: 0 = before any game. */
+const asOfQuery = z.object({ week: z.coerce.number().int().min(0).max(30).optional() });
 
 /** Completed seasons never change, so their pages can be cached for longer than live ones. */
 const maxAgeFor = (status: string) => (status === "complete" ? 300 : 15);
@@ -384,6 +388,20 @@ export function buildApp({ db, config = {}, logger = false, admin }: AppOptions)
         req,
         reply,
         await standingsWithOdds(db, season.id, week),
+        maxAgeFor(season.status)
+      );
+    }
+  );
+
+  app.get<{ Params: { seasonId: string }; Querystring: Record<string, string> }>(
+    "/api/seasons/:seasonId/playoff-paths",
+    async (req, reply) => {
+      const { season } = await seasonById(db, idParam.parse(req.params.seasonId));
+      const { week } = asOfQuery.parse(req.query);
+      return sendCacheable(
+        req,
+        reply,
+        await seasonPlayoffPaths(db, season.id, week),
         maxAgeFor(season.status)
       );
     }

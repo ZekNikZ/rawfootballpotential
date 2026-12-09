@@ -850,6 +850,36 @@ season is over it shows the actual outcome (Made / Missed). Code: `packages/core
 - **Assumption (flag to the owner):** exact ties in future scores are treated as impossible.
 - Not shown when the stored schedule is missing for a remaining week.
 
+#### Path to Playoffs (owner request 2026-12-09)
+
+`/:league/:season/path-to-playoffs` (nav, after Standings; the Standings playoff odds link to it per team). API
+`GET /api/seasons/:id/playoff-paths?week=N`. Code: `packages/core/src/playoff-paths.ts`, `apps/api/src/info/playoff-paths.ts`.
+
+- **Page:** the race (every team's chance, with the cut line; click a team), then for the chosen team (default: the
+  one closest to 50%): *What they control* (`byWins`: playoff chance by how many of its remaining games and median
+  games it wins, whatever anyone else does), *Points-for tiebreakers* (rivals it most often ends level with at the cut
+  line, summed over the tree's leaves: roughly how often, the PF gap today, how often it wins the tie), the three most
+  likely *ways in* and *ways out* (leaves ranked by chance x playoff chance, resp. chance x (1 - playoff chance)),
+  and the collapsible tree (first level open, four alternatives before "show more").
+- **What the tree shows:** for every team, a week-by-week tree of the results that decide its playoff chances, e.g.
+  "WK 11: beat X AND beat the median AND Evan loses to Y". The results on one line all happen that week (AND); lines
+  under the same parent are alternatives (OR), sorted by how likely they are.
+- **Two percentages per branch (owner decision):** *happens* = the chance that branch happens from now (everything above
+  it included), *in* = the playoff chance when it does. Sorted by *happens*.
+- **How the tree is built:** from the same seeded simulation as the playoff odds (same seasons, so the root equals the
+  Standings percentage). Each simulated week records every head-to-head result and every team's result against the median.
+  For one team the simulated seasons are split week by week on the result that best separates made from missed
+  (information gain), the team's own game and median first whenever they matter. A branch stops when every simulated season
+  in it ends the same way, when it is under 0.5% likely, or after the last regular-season week; a week where no result
+  matters enough is skipped. At most four results per week per branch. "100%" on a branch means every simulated season,
+  not a proof (the root's clinched / eliminated flags are the exact ones).
+- **PF tiebreaks (owner decision: show the gap):** a branch that ends undecided lists the teams it ties with on record at
+  the cut line (share of its simulated seasons, how often the team won the tiebreak) and the current PF gap with each.
+- **As of any week (owner decision):** the week picker replays any season as if only weeks 1..N had been played (0 =
+  before week 1, up to the week before the last regular-season week). Later weeks are projected the way the live odds
+  would have projected them: the next week from its starters' stored projections, later weeks from the best projected
+  lineup of that week's roster (so a replay knows each week's real roster: a small look-ahead).
+
 ## 4. Record catalog
 
 Legend:

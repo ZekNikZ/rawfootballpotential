@@ -10,6 +10,7 @@ import {
   Handshake,
   House,
   Lightning,
+  Path,
   ListNumbers,
   Ranking,
   Rows,
@@ -43,6 +44,12 @@ export const NAV: NavItem[] = [
     label: "Standings",
     icon: ListNumbers,
     to: (l, s) => `/${l.slug}/${s}/standings`,
+  },
+  {
+    key: "path-to-playoffs",
+    label: "Path to Playoffs",
+    icon: Path,
+    to: (l, s) => `/${l.slug}/${s}/path-to-playoffs`,
   },
   {
     key: "matchups",

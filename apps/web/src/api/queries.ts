@@ -25,6 +25,7 @@ import {
   recordResponse,
   siteResponse,
   standingsResponse,
+  playoffPathsResponse,
   transactionsResponse,
   trophiesResponse,
   tradeBreakdownResponse,
@@ -129,6 +130,20 @@ export const standingsQuery = (seasonId: number, week?: number) =>
       getJson(
         `/seasons/${seasonId}/standings`,
         standingsResponse,
+        week === undefined ? {} : { week },
+        signal
+      ),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+
+export const playoffPathsQuery = (seasonId: number, week?: number) =>
+  queryOptions({
+    queryKey: ["playoff-paths", seasonId, week ?? "latest"],
+    queryFn: ({ signal }) =>
+      getJson(
+        `/seasons/${seasonId}/playoff-paths`,
+        playoffPathsResponse,
         week === undefined ? {} : { week },
         signal
       ),
