@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Badge,
   Group,
   NativeSelect,
@@ -10,7 +11,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { standingsQuery } from "../../api/queries";
 import type { Season, Standings as StandingsData } from "../../api/schemas";
 import { EmptyState, QueryError } from "../../components/QueryState";
@@ -18,6 +19,7 @@ import { TeamAvatar } from "../../components/TeamAvatar";
 import { TeamLabel } from "../../components/TeamLabel";
 import classes from "../../components/DataTable.module.css";
 import { fmtDecimal, fmtPlayoffOdds, ordinal } from "../../lib/format";
+import { useLeague } from "../../lib/league-context";
 import { SeasonShell } from "./SeasonShell";
 
 const record = (r: { wins: number; losses: number; ties: number }) =>
@@ -27,21 +29,32 @@ const record = (r: { wins: number; losses: number; ties: number }) =>
 function PlayoffsCell({
   odds,
   made,
+  pathTo,
 }: {
   odds: NonNullable<StandingsData["playoffOdds"]>[string] | undefined;
   made: boolean | null;
+  /** The team's Path to Playoffs page (while the odds are shown). */
+  pathTo: string;
 }) {
   if (odds) {
     return (
-      <Text
-        span
-        fw={odds.clinched ? 700 : undefined}
-        c={odds.clinched ? "green" : odds.eliminated ? "dimmed" : undefined}
+      <Anchor
+        component={Link}
+        to={pathTo}
+        c="inherit"
+        underline="hover"
+        title="How this team gets in: Path to Playoffs"
       >
-        {odds.clinched && "✓ "}
-        {odds.eliminated && "✗ "}
-        {fmtPlayoffOdds(odds)}
-      </Text>
+        <Text
+          span
+          fw={odds.clinched ? 700 : undefined}
+          c={odds.clinched ? "green" : odds.eliminated ? "dimmed" : undefined}
+        >
+          {odds.clinched && "✓ "}
+          {odds.eliminated && "✗ "}
+          {fmtPlayoffOdds(odds)}
+        </Text>
+      </Anchor>
     );
   }
   if (made === null) return <>–</>;
@@ -70,6 +83,7 @@ function StandingsTable({
   season: Season;
   showCutoff: boolean;
 }) {
+  const { league } = useLeague();
   const complete = season.status === "complete";
   const odds = data.playoffOdds;
   // Once the regular season is over the column shows what happened instead of a chance.
@@ -132,6 +146,7 @@ function StandingsTable({
                   <PlayoffsCell
                     odds={odds?.[String(r.team_season_id)]}
                     made={settled ? r.made_playoffs : null}
+                    pathTo={`/${league.slug}/${season.year}/path-to-playoffs?team=${r.team_season_id}`}
                   />
                 </Table.Td>
               )}

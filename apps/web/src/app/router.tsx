@@ -70,7 +70,15 @@ const leagueRoutes: RouteObject[] = [
     ...lazyPage(() => import("../pages/Compare")),
   },
   // `/:league/standings` (no season) means the latest season.
-  ...["standings", "matchups", "teams", "teams/rosters", "transactions", "draft"].map((page) => ({
+  ...[
+    "standings",
+    "path-to-playoffs",
+    "matchups",
+    "teams",
+    "teams/rosters",
+    "transactions",
+    "draft",
+  ].map((page) => ({
     path: page,
     element: <LatestSeasonRedirect page={page} />,
   })),
@@ -81,6 +89,11 @@ const leagueRoutes: RouteObject[] = [
         path: "standings",
         handle: { title: "Standings" },
         ...lazyPage(() => import("../pages/season/Standings")),
+      },
+      {
+        path: "path-to-playoffs",
+        handle: { title: "Path to Playoffs" },
+        ...lazyPage(() => import("../pages/season/PathToPlayoffs")),
       },
       {
         path: "matchups/:week?",

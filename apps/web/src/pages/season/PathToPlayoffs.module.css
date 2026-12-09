@@ -1,0 +1,103 @@
+/* The race table: the selected team stands out, every row is clickable. */
+.raceRow {
+  cursor: pointer;
+
+  &[data-selected] {
+    background-color: var(--mantine-primary-color-light);
+  }
+
+  @media (hover: hover) {
+    &:hover:not([data-selected]) {
+      background-color: var(
+        --table-hover-color,
+        light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))
+      );
+    }
+  }
+}
+
+/* A line under the last playoff spot. */
+.raceRow[data-cutoff] {
+  border-bottom: 2px solid var(--mantine-primary-color-filled);
+}
+
+/* One branch of the tree. */
+.node {
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+    }
+  }
+}
+
+/* What comes next under a branch: indented, with a guide line. */
+.children {
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 2px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+
+.toggle {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mantine-color-dimmed);
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A note under a branch, lined up with its results (toggle + week label + gaps). */
+.under {
+  margin-left: 90px;
+  margin-top: 4px;
+}
+
+/* A branch: the results, then how likely it is and the playoff chance. On a narrow screen the numbers drop
+   under the results instead of squeezing them. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.what {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stats {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Phones: less indentation per level so deep branches keep room for their results. */
+@media (max-width: 36em) {
+  .children {
+    margin-left: 6px;
+    padding-left: 4px;
+  }
+
+  .under {
+    margin-left: 30px;
+  }
+
+  .node {
+    padding: 6px 4px;
+  }
+}

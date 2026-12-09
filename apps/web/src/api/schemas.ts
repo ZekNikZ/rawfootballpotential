@@ -390,6 +390,56 @@ export const standingsResponse = z.object({
 });
 export type Standings = z.infer<typeof standingsResponse>;
 
+const pathCondition = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("game"), winner: z.number(), loser: z.number() }),
+  z.object({ kind: z.literal("median"), team: z.number(), beat: z.boolean() }),
+]);
+export type PathCondition = z.infer<typeof pathCondition>;
+
+export interface PathNode {
+  week: number;
+  conditions: PathCondition[];
+  chance: number;
+  inChance: number;
+  tiebreaks: { rival: number; share: number; wonShare: number; pfGap: number }[];
+  children: PathNode[];
+}
+const pathNode: z.ZodType<PathNode> = z.lazy(() =>
+  z.object({
+    week: z.number(),
+    conditions: z.array(pathCondition),
+    chance: z.number(),
+    inChance: z.number(),
+    tiebreaks: z.array(
+      z.object({ rival: z.number(), share: z.number(), wonShare: z.number(), pfGap: z.number() })
+    ),
+    children: z.array(pathNode),
+  })
+);
+
+export const playoffPathsResponse = z.object({
+  asOf: z.number(),
+  /** Weeks the page can be shown as of (0 = before any game). */
+  weeks: z.array(z.number()),
+  remainingWeeks: z.array(z.number()),
+  medianEnabled: z.boolean(),
+  playoffTeams: z.number(),
+  teams: standingsResponse.shape.rows,
+  paths: z.array(
+    z.object({
+      teamId: z.number(),
+      probability: z.number(),
+      clinched: z.boolean(),
+      eliminated: z.boolean(),
+      tree: pathNode,
+      remaining: z.number(),
+      byWins: z.array(z.object({ wins: z.number(), chance: z.number(), inChance: z.number() })),
+    })
+  ),
+  entities: entitiesSchema,
+});
+export type PlayoffPaths = z.infer<typeof playoffPathsResponse>;
+
 export const lineupEntry = z.object({
   playerId: z.number(),
   name: z.string(),

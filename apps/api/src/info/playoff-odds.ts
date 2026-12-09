@@ -1,4 +1,11 @@
-import { optimalLineup, playoffOdds, starterScoreSd, type Id, type OddsWeek } from "@rfp/core";
+import {
+  optimalLineup,
+  playoffOdds,
+  starterScoreSd,
+  type Id,
+  type OddsInput,
+  type OddsWeek,
+} from "@rfp/core";
 import { sql } from "@rfp/db";
 import type { Db } from "@rfp/db";
 import { matchups, seasonSummary, standings } from "./season-pages";
@@ -67,11 +74,35 @@ export async function seasonPlayoffOdds(
 }
 
 async function compute(db: Db, seasonId: number): Promise<PlayoffOdds | null> {
+  const input = await oddsInput(db, seasonId);
+  if (!input) return null;
+  return Object.fromEntries(
+    playoffOdds(input).map((o) => [
+      String(o.teamId),
+      { probability: o.probability, clinched: o.clinched, eliminated: o.eliminated },
+    ])
+  );
+}
+
+/**
+ * The simulation input for the rest of a regular season, or null when nothing is left to play or the schedule is not
+ * stored. Normally from the latest completed week. With `asOf` earlier than that (any season), the season is replayed
+ * as if only weeks 1..asOf had been played: later results are ignored and each later week is projected the way the
+ * live odds would have projected it (the week right after from its starters' stored projections, later weeks from the
+ * best projected lineup of that week's roster; so a rewind uses each week's real roster, a small look-ahead).
+ */
+export async function oddsInput(
+  db: Db,
+  seasonId: number,
+  asOf?: number
+): Promise<OddsInput | null> {
   const summary = await seasonSummary(db, seasonId);
   if (!summary) return null;
   const regularWeeks = Number(summary.regular_season_weeks);
-  const lastCompleted = Number(summary.last_completed_week);
-  if (summary.status === "complete" || lastCompleted >= regularWeeks) return null;
+  const latest = Number(summary.last_completed_week);
+  const rewound = asOf !== undefined && asOf < latest;
+  const lastCompleted = rewound ? Math.max(0, asOf) : latest;
+  if ((!rewound && summary.status === "complete") || lastCompleted >= regularWeeks) return null;
   const current = lastCompleted + 1;
 
   const rows = (
@@ -85,7 +116,7 @@ async function compute(db: Db, seasonId: number): Promise<PlayoffOdds | null> {
              coalesce(tsw.pf, 0)::float8 as pf
       from team_season ts
       left join team_season_week tsw on tsw.team_season_id = ts.id
-        and tsw.week = (select max(x.week) from team_season_week x where x.team_season_id = ts.id)
+        and tsw.week = ${rewound ? lastCompleted : sql`(select max(x.week) from team_season_week x where x.team_season_id = ts.id)`}
       where ts.league_season_id = ${seasonId}`)
   ).rows;
   if (rows.length === 0) return null;
@@ -104,7 +135,7 @@ async function compute(db: Db, seasonId: number): Promise<PlayoffOdds | null> {
   const weeks = await Promise.all(
     weekNumbers.map(async (wk): Promise<OddsWeek> => {
       const m = await matchups(db, seasonId, wk, true);
-      const live = wk === current && m.weekStatus === "in_progress";
+      const live = !rewound && wk === current && m.weekStatus === "in_progress";
       const games = m.games.filter((g) => g.teams.length === 2);
       const teams = games.flatMap((g) =>
         g.teams.map((t) => {
@@ -115,7 +146,7 @@ async function compute(db: Db, seasonId: number): Promise<PlayoffOdds | null> {
           const avg = average.get(t.teamSeasonId) ?? null;
           let mean: number;
           let sd = fullSd;
-          if (t.isFinal) {
+          if (t.isFinal && !rewound) {
             mean = t.points;
             sd = 0;
           } else if (live && t.projected !== null) {
@@ -151,7 +182,7 @@ async function compute(db: Db, seasonId: number): Promise<PlayoffOdds | null> {
   // A week with no stored games means the schedule is not known yet: say nothing rather than guess.
   if (weeks.some((w) => w.games.length === 0)) return null;
 
-  const out = playoffOdds({
+  return {
     teams: rows.map((r) => ({
       id: r.team_season_id,
       wins: r.wins + 0.5 * r.ties,
@@ -161,13 +192,7 @@ async function compute(db: Db, seasonId: number): Promise<PlayoffOdds | null> {
     medianEnabled: Boolean(summary.median_enabled),
     playoffTeams: Number(summary.playoff_teams),
     seed: seasonId * 1000 + current,
-  });
-  return Object.fromEntries(
-    out.map((o) => [
-      String(o.teamId),
-      { probability: o.probability, clinched: o.clinched, eliminated: o.eliminated },
-    ])
-  );
+  };
 }
 
 /** The standings page data, with playoff odds when the latest week of a season still in its regular season is shown. */

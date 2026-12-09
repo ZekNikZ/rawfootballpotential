@@ -66,7 +66,7 @@ export interface TeamOdds {
   eliminated: boolean;
 }
 
-const DEFAULT_SIMS = 20_000;
+export const DEFAULT_SIMS = 20_000;
 const DEFAULT_MAX_FREE_GAMES = 18;
 
 /** Deterministic PRNG (mulberry32): the same inputs always give the same percentages. */
@@ -101,7 +101,25 @@ function above(
   return aid < bid;
 }
 
-function simulate(input: OddsInput, index: Map<number, number>): number[] {
+/** Observers of each simulated season, for callers that need more than the percentages (playoff paths). */
+export interface SimHooks {
+  /** After week `weekIndex` (into `input.weeks`) of simulation `sim` is scored; `score` is indexed like `input.teams`. */
+  week?: (sim: number, weekIndex: number, score: readonly number[]) => void;
+  /** After simulation `sim`: final wins and PF (indexed like `input.teams`) and the order, best first. */
+  end?: (
+    sim: number,
+    wins: readonly number[],
+    pf: readonly number[],
+    order: readonly number[]
+  ) => void;
+}
+
+/** @internal The Monte Carlo behind `playoffOdds` (shared with playoff paths so both see the same seasons). */
+export function simulate(
+  input: OddsInput,
+  index: Map<number, number>,
+  hooks: SimHooks = {}
+): number[] {
   const n = input.teams.length;
   const sims = input.sims ?? DEFAULT_SIMS;
   const rand = rng(input.seed ?? 20_260_001);
@@ -137,7 +155,8 @@ function simulate(input: OddsInput, index: Map<number, number>): number[] {
       wins[i] = baseWins[i]!;
       pf[i] = basePf[i]!;
     }
-    for (const w of weeks) {
+    for (let wi = 0; wi < weeks.length; wi++) {
+      const w = weeks[wi]!;
       for (const t of w.teams) score[t.i] = t.sd > 0 ? t.mean + t.sd * normal() : t.mean;
       for (const [a, b] of w.games) {
         const sa = score[a]!;
@@ -159,9 +178,11 @@ function simulate(input: OddsInput, index: Map<number, number>): number[] {
           else if (sc === med) wins[t.i]! += 0.5;
         }
       }
+      hooks.week?.(s, wi, score);
     }
     order.sort((x, y) => (above(wins[x]!, pf[x]!, ids[x]!, wins[y]!, pf[y]!, ids[y]!) ? -1 : 1));
     for (let k = 0; k < Math.min(input.playoffTeams, n); k++) made[order[k]!]! += 1;
+    hooks.end?.(s, wins, pf, order);
   }
   return made.map((m) => m / sims);
 }
