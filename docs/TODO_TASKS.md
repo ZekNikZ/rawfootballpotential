@@ -21,7 +21,7 @@ things are done; delete finished items. "Owner" = Matthew; "Claude" = a Claude C
       - Decide whether to ship a convex "effective value" on top of the rest-of-season base (see `docs/records-architecture.md` 3.11.3).
 
 - [ ] **Path to Playoffs** (`/:league/:season/path-to-playoffs`): data and first UX pass done (doc "Path to Playoffs").
-      Left: owner review, a Version History entry when it ships, and tuning how much the tree shows (`PathsOptions`:
+      Shipped as 2.6.0. Left: owner review and tuning how much the tree shows (`PathsOptions`:
       0.5% branches, 4 results per week) (Owner/Claude).
 
 ## Owner reminders (cannot be done by Claude)
