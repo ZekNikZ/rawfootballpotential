@@ -1,0 +1,5 @@
+-- Version history 2.6.0: Path to Playoffs. Idempotent.
+INSERT INTO "site_config" ("key", "value") VALUES ('changelog', $cl$[{"date":"2026-12-09T12:00:00.000Z","title":"Path to Playoffs","version":"2.6.0","description":"**Path to Playoffs** (new page, next to Standings)\n- See what every team needs to make the playoffs: pick a team to see how its chances change with each result left to play.\n- What they control: the playoff chance by how many of their remaining games (and median games) they win.\n- The most likely ways in and out, and every path week by week: each line shows how likely it is and the playoff chance if it happens.\n- Points-for tiebreakers: who a team could end level with on record, who leads on points for today, and how often they win the tie.\n- Replay any season: pick an earlier week to see the race as it stood then.\n\n**Standings**\n- Click a team's playoff chance to open its Path to Playoffs."}]$cl$::jsonb)
+ON CONFLICT ("key") DO UPDATE
+  SET "value" = EXCLUDED."value" || "site_config"."value", "updated_at" = now()
+  WHERE NOT ("site_config"."value" @> '[{"version": "2.6.0"}]'::jsonb);
