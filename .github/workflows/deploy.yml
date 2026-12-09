@@ -149,5 +149,7 @@ jobs:
         run: |
           docker logout ghcr.io || true
           rm -f docker-compose.previous.yml /tmp/rfp-healthz.json
-          docker image prune -f --filter "until=168h" || true
+          # -a: release images are tagged (one per commit), and a plain prune only removes untagged ones, so without it
+          # every release stayed on disk until it filled up. Images in use are kept; older releases can be pulled again.
+          docker image prune -af --filter "until=168h" || true
           docker compose ps

@@ -113,5 +113,8 @@ A self-hosted runner executes whatever workflow code is given to it, with docker
 
 - The runner updates itself. To see why it is offline: `sudo ./svc.sh status` and `journalctl -u 'actions.runner.*' -n 100`.
 - Remove it: `sudo ./svc.sh stop && sudo ./svc.sh uninstall`, then `./config.sh remove --token <TOKEN>` (token from the same GitHub page).
-- Disk: the workflow prunes images older than a week; backups in `/opt/rfp/backups` are kept for 14 days by the backup container.
+- Disk: the workflow removes unused images older than a week (`docker image prune -af`; before 2026-12-09 it lacked `-a`,
+  kept every tagged release and filled the disk, which failed a deploy at the backup step); backups in `/opt/rfp/backups`
+  are kept for 14 days by the backup container, which also deletes partial `*.dump.tmp` files older than 6 hours.
+  If it fills anyway: `df -h /`, `docker system df`, `du -sh /opt/rfp/backups`, then `docker image prune -af --filter "until=24h"`.
 - To deploy by hand without GitHub: edit `RFP_TAG` in `/opt/rfp/.env`, then `docker compose pull && docker compose up -d`.

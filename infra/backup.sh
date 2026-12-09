@@ -6,9 +6,19 @@
 set -eu
 
 run_backup() {
+  # Partial dumps left by an interrupted backup (e.g. a full disk). Only old ones: a backup may be running right now
+  # (the deploy's `once` can overlap the daily loop).
+  find /backups -name 'rfp-*.dump.tmp' -mmin +360 -delete
+
   f="/backups/rfp-$(date +%Y%m%d-%H%M).dump"
-  pg_dump -Fc -f "$f.tmp"
-  mv "$f.tmp" "$f"
+  # Explicit checks: `run_backup || ...` in the loop turns off `set -e` inside this function, so a failed pg_dump
+  # would otherwise be renamed to a real .dump and reported as ok.
+  if ! pg_dump -Fc -f "$f.tmp"; then
+    rm -f "$f.tmp"
+    echo "pg_dump failed" >&2
+    return 1
+  fi
+  mv "$f.tmp" "$f" || return 1
   echo "backup ok: $f ($(du -h "$f" | cut -f1))"
 
   if [ -n "${S3_BUCKET:-}" ]; then
