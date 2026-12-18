@@ -1,0 +1,50 @@
+# Automatically loaded for local development. The platform loads explicit files.
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker; mount the parent.
+      - pgdata:/var/lib/postgresql
+    ports:
+      # Localhost only: for psql / a DB GUI on the host. Never exposed publicly.
+      - "127.0.0.1:5432:5432"
+    networks:
+      default:
+        aliases: [postgres]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    networks: !override [default]
+    depends_on:
+      db: { condition: service_healthy }
+  api:
+    networks: !override [default]
+    depends_on:
+      db: { condition: service_healthy }
+  ingest:
+    networks: !override [default]
+    depends_on:
+      db: { condition: service_healthy }
+  backup:
+    networks: !override [default]
+    depends_on:
+      db: { condition: service_healthy }
+  web:
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  pgdata:
+
+networks:
+  db:
+    external: false

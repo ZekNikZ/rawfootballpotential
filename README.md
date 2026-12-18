@@ -19,10 +19,17 @@ the legacy site (removed after cutover; it is in git history at `70b61ed` and ea
 
 ```sh
 cp .env.example .env        # then edit
-docker compose up -d db     # Postgres 18 on 127.0.0.1:${POSTGRES_HOST_PORT}
+docker compose up -d db     # Postgres 18 on 127.0.0.1:5432
 pnpm install
 pnpm dev                    # web (Vite), api and ingest under tsx watch
 ```
+
+## Production
+
+The homelab apps platform deploys RFP to the public zone from GHCR images. Production
+uses the app-owned database on shared Postgres 18 at `postgres:5432` and loads
+settings from `secrets.sops.env`. Local Compose uses its own Postgres through
+`docker-compose.override.yml`. See the [deployment guide](docs/deploy-runner.md).
 
 ## Docs
 
