@@ -1,22 +1,9 @@
-# RFP: single-machine stack (web + api + ingest worker + Postgres + backups).
-#   cp .env.example .env
-#   docker compose pull && docker compose up -d     # deploy images built by GitHub Actions (GHCR)
-#   docker compose up -d --build                     # or build locally
-#
-# TLS is terminated by an external reverse proxy (homelab proxy, Cloudflare Tunnel, ...),
-# which forwards plain HTTP to `web` on WEB_PORT. The ESPN scraper does not run here:
-# it runs on a desktop (headed browser) and its output is imported through the admin UI.
-#
-# Startup order is enforced: `migrate` runs Drizzle migrations once and exits;
-# api/ingest only start after it exits successfully, so app code never runs
-# against an un-migrated schema.
-
 name: rfp
 
 x-app-env: &app-env
   NODE_ENV: production
   TZ: ${TZ:-America/New_York} # NFL schedule time; cron expressions in ingest use this
-  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
   LOG_LEVEL: ${LOG_LEVEL:-info}
 
 x-app: &app
@@ -30,36 +17,17 @@ x-app: &app
     options: { max-size: "10m", max-file: "5" }
 
 services:
-  db:
-    image: postgres:18-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    volumes:
-      # Postgres 18 images keep data under /var/lib/postgresql/18/docker; mount the parent.
-      - pgdata:/var/lib/postgresql
-    ports:
-      # Localhost only: for psql / a DB GUI on the host. Never exposed publicly.
-      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   migrate:
     <<: *app
+    networks: [default, db]
     image: ghcr.io/zeknikz/rfp-migrate:${RFP_TAG:-latest}
     build: { context: ., dockerfile: infra/Dockerfile, target: migrate }
     restart: "no"
     environment: *app-env
-    depends_on:
-      db: { condition: service_healthy }
 
   api:
     <<: *app
+    networks: [default, db]
     image: ghcr.io/zeknikz/rfp-api:${RFP_TAG:-latest}
     build: { context: ., dockerfile: infra/Dockerfile, target: api }
     environment:
@@ -80,6 +48,7 @@ services:
 
   ingest:
     <<: *app
+    networks: [default, db]
     image: ghcr.io/zeknikz/rfp-ingest:${RFP_TAG:-latest}
     build: { context: ., dockerfile: infra/Dockerfile, target: ingest }
     environment:
@@ -99,18 +68,16 @@ services:
     <<: *app
     image: ghcr.io/zeknikz/rfp-web:${RFP_TAG:-latest}
     build: { context: ., dockerfile: infra/Dockerfile, target: web }
-    ports:
-      # Point the external reverse proxy here. Bind to 127.0.0.1 if the proxy runs on this host.
-      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
     depends_on:
       api: { condition: service_healthy }
 
   backup:
     <<: *app
+    networks: [default, db]
     image: ghcr.io/zeknikz/rfp-backup:${RFP_TAG:-latest}
     build: { context: ., dockerfile: infra/Dockerfile, target: backup }
     environment:
-      PGHOST: db
+      PGHOST: postgres
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
@@ -126,8 +93,7 @@ services:
       AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
     volumes:
       - ${BACKUP_DIR:-./backups}:/backups
-    depends_on:
-      db: { condition: service_healthy }
 
-volumes:
-  pgdata:
+networks:
+  db:
+    external: true

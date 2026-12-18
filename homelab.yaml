@@ -1,0 +1,14 @@
+app: rfp
+zone: public
+compose: docker-compose.yml
+tag_var: RFP_TAG
+routes:
+  - service: web
+    port: 80
+    hostnames: [rawfootballpotential.com]
+health:
+  service: web
+  port: 80
+  path: /api/healthz
+  timeout_seconds: 300
+pre_deploy: ["docker compose -p rfp run --rm backup once"]

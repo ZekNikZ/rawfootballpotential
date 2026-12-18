@@ -1,6 +1,4 @@
-# Draft → .github/workflows/release.yml in the new repo.
-# Builds every image target and pushes to GHCR. Tags: git SHA always; `latest` on main; semver on v* tags.
-# Deploy on the server: set RFP_TAG in .env, then `docker compose pull && docker compose up -d`.
+# Build and publish all deployment images. Homelab deploy consumes the full commit SHA.
 name: Release images
 on:
   push:

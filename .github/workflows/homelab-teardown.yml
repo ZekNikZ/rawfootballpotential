@@ -1,0 +1,42 @@
+name: Homelab teardown
+
+on:
+  workflow_dispatch:
+    inputs:
+      delete_data:
+        description: Remove Compose volumes
+        type: boolean
+        default: false
+      confirm:
+        description: Enter the app name to confirm volume removal
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homelab-rfp
+
+jobs:
+  teardown:
+    runs-on: [self-hosted, homelab-apps]
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stop and archive app
+        env:
+          APP: rfp
+          DELETE_DATA: ${{ inputs.delete_data }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          args=(--app "$APP")
+          if [[ $DELETE_DATA == true ]]; then
+            if [[ $CONFIRM != "$APP" ]]; then
+              echo "::error::Volume removal requires confirmation with the app name"
+              exit 1
+            fi
+            args+=(--delete-data --confirm "$CONFIRM")
+          fi
+          sudo -u homelab-deployer /opt/homelab-tools/bin/homelab-teardown "${args[@]}"
