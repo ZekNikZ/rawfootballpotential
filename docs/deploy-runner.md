@@ -17,8 +17,7 @@ Tunnel route for `rawfootballpotential.com` to the public edge listener.
    where appropriate and leave unused S3 settings empty. The database password must
    be safe for interpolation in a PostgreSQL URL.
 3. Run `sops encrypt --in-place secrets.sops.env` and commit the encrypted file.
-   The checked-in ciphertext contains placeholders and must be replaced before
-   enabling production deployment. The apps public recipient is configured in
+   The apps public recipient is configured in
    `.sops.yaml`. The deployer decrypts the file into the deployed `.env`.
 4. Complete the database cutover and tunnel setup before approving the first run in
    the GitHub `production` environment.
