@@ -7,8 +7,8 @@ import { seasonLabel } from "../lib/format";
 import { useLeague } from "../lib/league-context";
 
 /**
- * In season: standings, this week's matchups, recent transactions and (when the latest week set any) the records it
- * broke. A finished season (the latest one in the off season, or an older one picked in the navbar) shows its recap.
+ * During the regular season and playoffs: standings, this week's matchups, recent transactions,
+ * and records from the latest finished week. A finished season shows its recap.
  * Blog posts follow the latest season only.
  */
 export default function Home() {
@@ -16,12 +16,12 @@ export default function Home() {
   const [search] = useSearchParams();
   const picked = Number(search.get("season"));
   const season = league.seasons.find((s) => s.year === picked) ?? latestSeason;
-  const inSeason = season.status === "in_season";
+  const showSnapshot = season.status === "in_season" || season.status === "post_season";
 
   return (
     <Stack gap={40}>
       <Stack gap="sm" component="section" aria-labelledby="h-snapshot">
-        {inSeason ? (
+        {showSnapshot ? (
           <>
             <Title order={2} id="h-snapshot">
               {seasonLabel(season.year)} season
