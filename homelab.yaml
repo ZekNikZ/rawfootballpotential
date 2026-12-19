@@ -12,3 +12,7 @@ health:
   path: /api/healthz
   timeout_seconds: 300
 pre_deploy: ["docker compose -p rfp run --rm backup once"]
+dashboard:
+  name: Raw Football Potential
+  icon: mdi-football
+  description: Fantasy league history and stats
