@@ -3,6 +3,7 @@
 #   backup.sh          loop forever (container default)
 #   backup.sh once     single backup, e.g. `docker compose run --rm backup once`
 # Restore: pg_restore --clean --if-exists -d "$DATABASE_URL" rfp-YYYYMMDD-HHMM.dump
+# (needs a pg_restore built with zstd, 16 or newer; the one in this image is.)
 set -eu
 
 run_backup() {
@@ -13,20 +14,24 @@ run_backup() {
   f="/backups/rfp-$(date +%Y%m%d-%H%M).dump"
   # Explicit checks: `run_backup || ...` in the loop turns off `set -e` inside this function, so a failed pg_dump
   # would otherwise be renamed to a real .dump and reported as ok.
-  if ! pg_dump -Fc -f "$f.tmp"; then
+  # zstd is about twice as fast as the default gzip here. `long` also finds repeats up to 128 MB back: raw_payload
+  # keeps many nearly identical copies of the same response, so the dump gets much smaller.
+  start=$(date +%s)
+  if ! pg_dump -Fc --compress=zstd:level=3,long -f "$f.tmp"; then
     rm -f "$f.tmp"
     echo "pg_dump failed" >&2
     return 1
   fi
   mv "$f.tmp" "$f" || return 1
-  echo "backup ok: $f ($(du -h "$f" | cut -f1))"
+  echo "backup ok: $f ($(du -h "$f" | cut -f1), dump took $(($(date +%s) - start)) s)"
 
   if [ -n "${S3_BUCKET:-}" ]; then
     endpoint=""
     [ -n "${S3_ENDPOINT_URL:-}" ] && endpoint="--endpoint-url $S3_ENDPOINT_URL"
+    start=$(date +%s)
     # shellcheck disable=SC2086
     aws s3 cp $endpoint "$f" "s3://$S3_BUCKET/${S3_PREFIX:-}$(basename "$f")" --only-show-errors
-    echo "uploaded: s3://$S3_BUCKET/${S3_PREFIX:-}$(basename "$f")"
+    echo "uploaded: s3://$S3_BUCKET/${S3_PREFIX:-}$(basename "$f") (took $(($(date +%s) - start)) s)"
     # Remote retention is handled by a bucket lifecycle rule, not here.
   fi
 
