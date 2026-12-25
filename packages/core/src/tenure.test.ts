@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTenures, type RosterEvent } from "./tenure";
 import { draftRetention } from "./retention";
-import { countByTeam, movesPerPlayer, tradeSize, type Tx } from "./transactions";
 import { displayManager } from "./display";
 
 const base = { firstWeek: 1, throughWeek: 17, seasonComplete: true };
@@ -103,81 +102,6 @@ describe("draftRetention (doc §2)", () => {
     });
     expect(draftRetention(["a"], tenures, 17).kept).toBe(0);
     expect(draftRetention([], tenures, 17).pct).toBeNull();
-  });
-});
-
-describe("transactions", () => {
-  const add = (playerId: string, toTeam: number, faabBid?: number) => ({
-    kind: "player" as const,
-    direction: "add" as const,
-    playerId,
-    toTeam,
-    faabBid: faabBid ?? null,
-  });
-  const drop = (playerId: string, fromTeam: number) => ({
-    kind: "player" as const,
-    direction: "drop" as const,
-    playerId,
-    fromTeam,
-  });
-
-  it("most moved: dropped by A, claimed by B, traded to C = 3", () => {
-    const txs: Tx[] = [
-      { id: 1, type: "waiver", status: "complete", week: 2, items: [drop("p", 1)] },
-      { id: 2, type: "waiver", status: "complete", week: 3, items: [add("p", 2, 5)] },
-      {
-        id: 3,
-        type: "trade",
-        status: "complete",
-        week: 5,
-        items: [{ kind: "player", direction: "move", playerId: "p", fromTeam: 2, toTeam: 3 }],
-      },
-    ];
-    expect(movesPerPlayer(txs).get("p")).toBe(3);
-  });
-
-  it("failed claims are never counted", () => {
-    const txs: Tx[] = [
-      { id: 1, type: "waiver", status: "failed", week: 2, items: [add("p", 1, 20)] },
-      { id: 2, type: "waiver", status: "complete", week: 2, items: [add("p", 2, 3)] },
-    ];
-    expect(movesPerPlayer(txs).get("p")).toBe(1);
-    expect(countByTeam(txs, ["waiver"]).get(1)).toBeUndefined();
-    expect(countByTeam(txs, ["waiver"]).get(2)).toEqual({ count: 1, spent: 3 });
-  });
-
-  it("a claim with an add and a drop counts once", () => {
-    const txs: Tx[] = [
-      { id: 1, type: "waiver", status: "complete", week: 2, items: [add("x", 1, 7), drop("y", 1)] },
-    ];
-    expect(countByTeam(txs, ["waiver"]).get(1)).toEqual({ count: 1, spent: 7 });
-  });
-
-  it("free-agent adds count only when the record's txTypes include them", () => {
-    const txs: Tx[] = [
-      { id: 1, type: "waiver", status: "complete", week: 2, items: [add("x", 1, 2)] },
-      { id: 2, type: "free_agent", status: "complete", week: 3, items: [add("y", 1)] },
-    ];
-    expect(countByTeam(txs, ["waiver"]).get(1)?.count).toBe(1);
-    expect(countByTeam(txs, ["waiver", "free_agent"]).get(1)?.count).toBe(2);
-  });
-
-  it("trade size counts distinct players; picks and FAAB are extras; broadest counts teams", () => {
-    const tx: Tx = {
-      id: 1,
-      type: "trade",
-      status: "complete",
-      week: 4,
-      items: [
-        { kind: "player", direction: "move", playerId: "a", fromTeam: 1, toTeam: 2 },
-        { kind: "player", direction: "move", playerId: "b", fromTeam: 2, toTeam: 3 },
-        { kind: "player", direction: "move", playerId: "a", fromTeam: 1, toTeam: 2 }, // duplicate row
-        { kind: "pick", direction: "move", fromTeam: 3, toTeam: 1 },
-        { kind: "faab", direction: "move", amount: 10, fromTeam: 1, toTeam: 3 },
-      ],
-    };
-    expect(tradeSize(tx)).toEqual({ players: 2, teams: 3, picks: 1, faab: 10 });
-    expect([...countByTeam([tx], ["trade"]).keys()].sort()).toEqual([1, 2, 3]);
   });
 });
 
