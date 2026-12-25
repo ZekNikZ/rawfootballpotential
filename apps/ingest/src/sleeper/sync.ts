@@ -24,7 +24,14 @@ import type {
   SleeperRoster,
   SleeperTransaction,
 } from "./schemas";
-import { currentNflState, saveNflState, upsertSleeperLeagueSeason, type Clock } from "./season";
+import {
+  currentNflState,
+  lastWeekOf,
+  saveNflState,
+  upsertSleeperLeagueSeason,
+  weekStatuses,
+  type Clock,
+} from "./season";
 import { syncTeams } from "./teams";
 import { syncTransactions } from "./transactions";
 
@@ -51,6 +58,21 @@ export interface SyncSummary {
   placeholders: number;
   anomalies: string[];
 }
+
+const emptySummary = (leagueSeasonId: number, year: number, leagueSlug: string): SyncSummary => ({
+  leagueSeasonId,
+  year,
+  leagueSlug,
+  weeks: [],
+  games: {},
+  teamWeeks: 0,
+  playerWeeks: 0,
+  transactions: { total: 0, failed: 0 },
+  draftPicks: 0,
+  tradedPicks: 0,
+  placeholders: 0,
+  anomalies: [],
+});
 
 const chunk = <T>(arr: readonly T[], size: number): T[][] => {
   const out: T[][] = [];
@@ -99,6 +121,21 @@ export async function syncSleeperSeason(
   const winners = await client.winnersBracket(ext, frozen ? FOREVER : minutes(30));
   const losers = await client.losersBracket(ext, frozen ? FOREVER : minutes(30));
 
+  // The week a live sync rewrites. Once the NFL is past the last fantasy week this is still that last week.
+  const liveWeek = (lastWeek: number): number =>
+    Math.min(Math.max(stateWeek ?? lastWeek, 1), lastWeek);
+  // A live sync clears a week's results and NFL columns, and only derive (daily, finalize) puts them back, so it must
+  // not touch a completed week. Stop before the season row is updated too: if live marked the season complete, the
+  // daily and finalize jobs would skip it and its last week would never be finalized.
+  if (opts.mode === "live") {
+    const lastWeek = lastWeekOf(lg, winners);
+    const statuses = weekStatuses(row.season.year, lastWeek, lg.status, state);
+    if (statuses.get(liveWeek(lastWeek)) === "complete") {
+      log_.info("live: the week is complete, nothing to sync");
+      return emptySummary(leagueSeasonId, row.season.year, row.league.slug);
+    }
+  }
+
   await upsertSleeperLeagueSeason(db, {
     leagueId: row.league.id,
     externalId: ext,
@@ -141,11 +178,7 @@ export async function syncSleeperSeason(
       w <= season.regularSeasonWeeks || stateWeek === null || w <= stateWeek || completeWeeks.has(w)
   );
   const weeks =
-    opts.mode === "live"
-      ? stateWeek !== null
-        ? [Math.min(Math.max(stateWeek, 1), season.lastWeek)]
-        : []
-      : reachable;
+    opts.mode === "live" ? (stateWeek !== null ? [liveWeek(season.lastWeek)] : []) : reachable;
   const weekPolicy = (w: number): FreshnessPolicy =>
     frozen
       ? FOREVER
@@ -193,20 +226,8 @@ export async function syncSleeperSeason(
     policy: frozen ? FOREVER : hours(6),
   });
 
-  const summary: SyncSummary = {
-    leagueSeasonId,
-    year: season.year,
-    leagueSlug: row.league.slug,
-    weeks,
-    games: {},
-    teamWeeks: 0,
-    playerWeeks: 0,
-    transactions: { total: 0, failed: 0 },
-    draftPicks: 0,
-    tradedPicks: 0,
-    placeholders: 0,
-    anomalies: [],
-  };
+  const summary = emptySummary(leagueSeasonId, season.year, row.league.slug);
+  summary.weeks = weeks;
 
   if (matchupWeeks.size > 0) {
     const g = await syncGames(db, {
