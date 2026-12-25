@@ -97,14 +97,19 @@ function claude(cwd, prompt) {
   });
 }
 
+/** The JSON object in the last fenced block. Stray characters after the object are ignored: they say nothing about behavior. */
 function parsePlan(text) {
   const start = text.lastIndexOf("```json");
   if (start < 0) return null;
-  try {
-    return JSON.parse(text.slice(start + 7, text.lastIndexOf("```")));
-  } catch {
-    return null;
+  const body = text.slice(start + 7);
+  for (let end = body.indexOf("}"); end >= 0; end = body.indexOf("}", end + 1)) {
+    try {
+      return JSON.parse(body.slice(0, end + 1));
+    } catch {
+      // not the end of the object yet
+    }
   }
+  return null;
 }
 
 async function runOnce(testCase, n, outDir) {
