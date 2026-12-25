@@ -9,7 +9,7 @@ description: The checks to run, and the PR/merge routine, before anything reache
 2. The gate, all must pass (CI runs the same on GitHub-hosted runners):
 
    ```sh
-   pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm db:check
+   pnpm gate   # lint, typecheck, format:check, test, db:check side by side
    ```
 
    (`npx prettier --write <files>` fixes format. Tests need the dev Postgres container running.)

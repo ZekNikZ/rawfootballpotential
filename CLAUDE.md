@@ -27,7 +27,7 @@ Data flow: sources -> `raw_payload` (every response cached) -> normalize -> cano
 
 ```sh
 pnpm install
-pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm db:check   # the full gate (turbo runs per package)
+pnpm gate   # the full gate: lint, typecheck, format:check, test, db:check side by side (prints failures only)
 pnpm db:generate                       # new migration after a schema change (then pnpm db:migrate)
 pnpm --filter @rfp/api show-record <record-id>   # print a record's rows from the dev DB
 pnpm --filter @rfp/api sweep-records             # run every record x common params; must finish with no failures
