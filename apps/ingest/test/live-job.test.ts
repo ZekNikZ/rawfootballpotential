@@ -1,4 +1,4 @@
-import { league, nflPlayerWeek, rawPayload, sql, type Db } from "@rfp/db";
+import { league, ne, nflPlayerWeek, rawPayload, sql, type Db } from "@rfp/db";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { deriveSeason } from "../src/derive/derive";
 import { createHandlers } from "../src/jobs/handlers";
@@ -107,6 +107,8 @@ async function finishWeek5() {
 it("live updates the week in progress, the championship week included", async () => {
   await handlers.live({});
   const before = await weeks();
+  expect(before.teams).toHaveLength(6);
+  expect(before.players.n).toBeGreaterThan(0);
   await later();
   sleeper.extraPoints = 3;
   await handlers.live({});
@@ -127,6 +129,17 @@ it("live rewrites no week in the off-season", async () => {
   Object.assign(sleeper, { week: 1, seasonType: "off" });
   await handlers.live({});
   expect(await weeks()).toEqual(finished);
+});
+
+it("the sync that closes the season fetches the championship scores again", async () => {
+  await handlers.live({});
+  Object.assign(sleeper, { week: 6, leagueStatus: "complete", extraPoints: 3 });
+  // Only the scores are still cached, from the last live run of the night before.
+  await db.delete(rawPayload).where(ne(rawPayload.endpoint, "league/matchups"));
+  await handlers.daily({});
+  expect((await weeks()).teams).toContainEqual(
+    expect.objectContaining({ week: 5, name: "Team 3", points: 128, result: "W" })
+  );
 });
 
 it("when live is the first to see the league complete, the daily job still closes the season", async () => {

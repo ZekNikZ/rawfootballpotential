@@ -179,14 +179,18 @@ export async function syncSleeperSeason(
   );
   const weeks =
     opts.mode === "live" ? (stateWeek !== null ? [liveWeek(season.lastWeek)] : []) : reachable;
+  // The sync that closes the season is the last one (daily and finalize skip complete seasons): fetch final scores.
+  const closing = row.season.status !== "complete" && season.status === "complete";
   const weekPolicy = (w: number): FreshnessPolicy =>
     frozen
       ? FOREVER
-      : w === stateWeek
-        ? minutes(opts.mode === "live" ? 2 : 10)
-        : completeWeeks.has(w)
-          ? hours(12)
-          : hours(3);
+      : closing && w === season.lastWeek
+        ? minutes(0)
+        : w === stateWeek
+          ? minutes(opts.mode === "live" ? 2 : 10)
+          : completeWeeks.has(w)
+            ? hours(12)
+            : hours(3);
 
   const players = new PlayerResolver(db);
   const matchupWeeks = new Map<number, readonly SleeperMatchupEntry[]>();
