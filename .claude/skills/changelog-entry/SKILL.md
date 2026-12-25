@@ -33,7 +33,7 @@ entries use `**Heading**` plus `- bullet` lists.
 ## Writing the entry
 
 - Version: semver. Features -> minor, fixes -> patch, a big rewrite -> major. Look at the newest existing version first
-  (`select value->0->>'version' from site_config where key='changelog'` on the dev DB, or `curl /api/site`).
+  (`/api/site`, or the last `*_changelog_*.sql` migration).
 - Date: today (ISO). Title: short, what changed for the reader. Description: only user-visible things, grouped under bold
   headings (`**Records**`, `**Seasons**`...), one bullet each, no internal jargon (no "derive", "engine").
 - If numbers changed on purpose (a record definition changed), say so honestly in one bullet.

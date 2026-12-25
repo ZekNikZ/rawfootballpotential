@@ -9,8 +9,15 @@
       "outputs": ["dist/**"]
     },
     "lint": {},
-    "typecheck": {},
-    "test": {},
+    "transit": { "dependsOn": ["^transit"] },
+    "typecheck": { "dependsOn": ["transit"] },
+    "test": {
+      "dependsOn": ["transit"],
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env"]
+    },
+    "db:check": {},
+    "//#format:check": { "cache": false },
     "dev": {
       "cache": false,
       "persistent": true

@@ -9,20 +9,19 @@ See `docs/deploy-runner.md` for platform setup and `docs/cutover.md` for moving 
 
 ## How a change reaches production
 
-1. Run `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, and `pnpm test` before opening a PR.
+1. The `pre-merge-gate` skill covers the checks, the PR and the merge.
 2. **Release images** publishes the five GHCR images. A successful run on main
    triggers **Homelab deploy** on the `homelab-apps` runner with the full commit SHA.
 3. The platform decrypts `secrets.sops.env`, backs up the database before updates,
    pulls images, and runs Compose with `--no-build`. It checks `/api/healthz` through
    the edge network and restores the previous deployment configuration if needed.
-4. Verify `https://rawfootballpotential.com/api/healthz` and Admin → Jobs. For manual
+4. Verify with the `post-deploy-verify` skill. For manual
    deploys or rollback, dispatch **Homelab deploy** with an image tag.
 
 ## What needs extra care
 
 - **Migration:** take a backup first: `docker compose run --rm backup once`. Migrations are additive on purpose, so the previous images still run against the new schema.
-- **Derive change** (`DERIVE_VERSION` bumped): the first start after deploy re-derives; watch Admin -> Jobs.
-- **Changed record definition:** bump that record's `version` in the catalog; the cache key includes it, so old answers stop matching on deploy and the API pre-warms the new ones at startup. No recompute needed.
+- **Derive or record change:** which version to bump is in `docs/maintenance.md` section 2. After a `DERIVE_VERSION` bump the first start re-derives; watch Admin -> Jobs.
 - **Rollback:** dispatch **Homelab deploy** with the previous working tag. Database migrations remain applied.
 
 ## One-off commands in production
@@ -45,10 +44,13 @@ draft); `nfl-reference` 05:30; `season-rollover` 07:00 (finds a new Sleeper seas
 
 ## Server notes
 
+- The runner and the servers are firewalled from the dev machine: do not try SSH. Read the run log (`gh run view <id> --log-failed`) and give
+  the owner the exact command to run there. To test decryption on the runner (the deployer owns the key and the file, so the redirect must run
+  as it; the key path is in homelab-config's `docs/apps-platform.md`):
+  `sudo -u homelab-deployer env SOPS_AGE_KEY_FILE=<key> bash -c 'sops -d --input-type dotenv --output-type dotenv "$1" >/dev/null' _ <checkout>/secrets.sops.env && echo ok`.
 - The stack lives in `/opt/apps/rfp`. For operations that need the edge network,
   use `docker compose -p rfp -f compose.yaml -f compose.homelab.yaml`.
-- Production uses shared Postgres 18 at `postgres:5432` on the external `db`
-  network. Local development uses its own database via `docker compose up -d db`.
+- Production uses shared Postgres 18 at `postgres:5432` on the external `db` network.
 - Manage production settings in `secrets.sops.env`. Off-machine backups use the
   configured S3 and AWS settings.
 

@@ -22,7 +22,8 @@ export async function createTempDb(): Promise<{ db: Db; url: string; close: () =
       await pool.end();
       const c = new pg.Client({ connectionString: base });
       await c.connect();
-      await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      // No FORCE: it kills connections that are still closing, which fails the run. Postgres waits up to 5 s for them.
+      await c.query(`DROP DATABASE IF EXISTS ${name}`);
       await c.end();
     },
   };

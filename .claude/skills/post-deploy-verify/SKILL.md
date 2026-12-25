@@ -7,8 +7,8 @@ description: Verify the live RFP site after a merge/deploy and diagnose "it is b
 
 Quick path: run the `deploy-verifier` agent. Manual path:
 
-1. `gh run list --limit 6`: CI, Release images and Deploy for the merge commit are green; for Deploy,
-   `gh run view <id> --log | grep "healthy after"`. A red Deploy has rolled back (see its log); the site is still on the old version.
+1. Runs still going? Wait with `bash .claude/skills/post-deploy-verify/wait-deploy.sh <merge-sha>` in the background, not the foreground.
+   `gh run list --limit 6`: CI, Release images and Homelab deploy for the merge commit are green. A red Deploy has rolled back (see its log); the site is still on the old version.
 2. `curl -s https://rawfootballpotential.com/api/healthz` -> `ok: true`, sensible `lastDaily` / `lastFinalize`.
 3. The front end: `/` references `assets/index-<hash>.js|css`; each must return 200 with the right content type.
 4. API: `/api/site`, `/api/leagues`, `/api/leagues/redraft/records` (count, descriptions), one record.
@@ -22,9 +22,7 @@ Quick path: run the `deploy-verifier` agent. Manual path:
   `/assets/*` handler is not deployed; a persistent 404 for the _current_ hash means the web image and `index.html` are out of step.
 - **Empty body or timeout from `curl`** once in a while: repeat the request 10-20 times and compare status/size before concluding
   anything; the path is browser -> Cloudflare/tunnel -> reverse proxy -> Caddy (`web`) -> `api`. Do not "fix" the app for a proxy fault.
-- **Old numbers after a record change**: its `version` in the catalog was not bumped (the cache key includes it).
-- **Deploy fails at "Check the server layout"**: the runner user cannot write `/opt/rfp/.env` or reach the Docker socket (group
-  membership applies only after the runner service restarts): `docs/deploy-runner.md`.
+- **Old numbers after a record change**: its `version` in the catalog was not bumped.
 - **Healthy but data missing**: the database was never restored/seeded on that server (`docs/cutover.md` section 3).
 
 Report evidence (status codes, sizes, run ids), not impressions; never print `.env`.

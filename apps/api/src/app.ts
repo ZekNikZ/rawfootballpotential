@@ -1,6 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import {
-  dataVersion,
   league,
   recordConfig,
   leagueSeason,
@@ -546,7 +545,5 @@ export function buildApp({ db, config = {}, logger = false, admin }: AppOptions)
   });
 
   if (admin) app.register(async (instance) => registerAdmin(instance, admin));
-
-  void dataVersion;
   return app;
 }

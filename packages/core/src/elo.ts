@@ -91,10 +91,6 @@ export interface EloRating {
 export const expectedScore = (ratingA: number, ratingB: number): number =>
   1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
 
-/** Chance of beating a manager rated `start` (an average manager). */
-export const winChance = (rating: number, start = DEFAULT_ELO.start): number =>
-  expectedScore(rating, start);
-
 const mean = (v: readonly number[]): number => v.reduce((x, y) => x + y, 0) / v.length;
 
 /**

@@ -241,7 +241,6 @@ export const trophiesResponse = z.object({
   availableFrom: nullableNum,
   seasonsIncluded: z.array(z.number()),
 });
-export type TrophiesResponse = z.infer<typeof trophiesResponse>;
 
 export const placementsResponse = z.object({
   points: z.array(
@@ -727,7 +726,6 @@ export const topPerformersResponse = z.object({
   ),
   entities: entitiesSchema,
 });
-export type TopPerformers = z.infer<typeof topPerformersResponse>;
 
 // ---- highlights (record-breaking feed, season recap, halls, wrapped) ----
 
@@ -758,7 +756,6 @@ export const recordsBrokenResponse = z.object({
   week: nullableNum,
   records: z.array(highlightSchema),
 });
-export type RecordsBroken = z.infer<typeof recordsBrokenResponse>;
 
 const teamRef = z.object({
   teamSeasonId: z.number(),
@@ -881,7 +878,6 @@ export const searchIndexResponse = z.object({
     })
   ),
 });
-export type SearchIndex = z.infer<typeof searchIndexResponse>;
 
 // ---- wrapped ----
 

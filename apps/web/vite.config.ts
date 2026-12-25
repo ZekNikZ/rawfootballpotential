@@ -27,8 +27,9 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    // WEB_PORT and API_URL let a second copy run next to the first (another worktree).
+    port: Number(process.env.WEB_PORT ?? 5173),
     // Same-origin like production: Caddy proxies /api to the API container.
-    proxy: { "/api": "http://localhost:8000" },
+    proxy: { "/api": process.env.API_URL ?? "http://localhost:8000" },
   },
 });

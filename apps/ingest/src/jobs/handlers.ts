@@ -25,17 +25,6 @@ export type JobName =
 type SyncKind = (typeof syncRun.$inferInsert)["kind"];
 type SeasonStatus = (typeof leagueSeason.$inferSelect)["status"];
 
-export const JOB_KIND: Record<JobName, SyncKind> = {
-  live: "live",
-  daily: "daily",
-  finalize: "finalize",
-  "nfl-reference": "nfl_reference",
-  "season-rollover": "season_rollover",
-  recompute: "recompute",
-  "add-season": "backfill",
-  "import-espn": "import_espn",
-};
-
 export const jobPayload = z.object({
   leagueSeasonId: z.number().int().optional(),
   /** recompute: re-run normalize from the cached raw data first (admin corrections apply there), then derive. */
@@ -137,11 +126,12 @@ export function createHandlers(
           "in_season",
           "post_season",
         ]);
-        // The sync resets team_week.result / margin on every week it touches; only derive writes them back, so
-        // derive here or the home page superlatives stay empty until the next finalize.
+        // The sync rewrites every week it touches, completed ones too: it resets team_week.result / margin and the
+        // player_week NFL columns. Put both back, or the home page superlatives and the asleep-at-the-wheel records
+        // stay empty until the next finalize.
         for (const s of seasons) {
           await runSeasonPipeline(db, client, s, { mode: "daily", derive: false });
-          await fillPlayerWeeks(db, s.year, { incompleteOnly: true });
+          await fillPlayerWeeks(db, s.year);
           await deriveSeason(db, s.id);
           await changed(s.id);
         }
@@ -192,10 +182,13 @@ export function createHandlers(
           ? (await listSeasons(db, "all")).filter((s) => s.id === payload.leagueSeasonId)
           : await staleSeasons(db);
         for (const s of seasons) {
-          if (payload.renormalize && s.source === "sleeper")
-            await runSeasonPipeline(db, client, s, { mode: "full" });
-          else if (payload.renormalize && s.source === "espn") await importEspnSeason(db, s.id);
-          else await deriveSeason(db, s.id);
+          if (payload.renormalize) {
+            if (s.source === "espn") await importEspnSeason(db, s.id);
+            else await runSeasonPipeline(db, client, s, { mode: "full", derive: false });
+            // Both rewrite player_week and clear its NFL columns, which derive reads.
+            await fillPlayerWeeks(db, s.year);
+          }
+          await deriveSeason(db, s.id);
           await changed(s.id);
         }
         return { seasons: seasons.map((s) => s.id) };

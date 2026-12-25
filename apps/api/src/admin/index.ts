@@ -13,7 +13,7 @@ import { registerImportRoutes } from "./import-routes";
 import { registerOpsRoutes } from "./ops-routes";
 import { registerPeopleRoutes } from "./people-routes";
 import { registerResultsRoutes } from "./results-routes";
-import { registerUserRoutes, requireOwner } from "./user-routes";
+import { registerUserRoutes } from "./user-routes";
 import { pageQuery } from "./util";
 
 /** better-auth endpoints we expose; everything else (sign-up, admin plugin, password flows) stays internal. */
@@ -135,6 +135,4 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps) {
     },
     { prefix: "/api/admin" }
   );
-
-  void requireOwner;
 }

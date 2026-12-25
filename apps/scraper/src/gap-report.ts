@@ -313,7 +313,6 @@ export function gapReport(year: number, rs: EspnResponse[]): GapReport {
       "player records"
     );
 
-  void year;
   return { year, checks, numbers };
 }
 

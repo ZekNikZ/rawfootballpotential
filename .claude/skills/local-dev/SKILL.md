@@ -30,27 +30,25 @@ Keep to the Sleeper rules in `CLAUDE.md` (well under 1000 calls/min, `players/nf
 
 ## 1. Prerequisites
 
-- Node 24 (`.nvmrc`) and pnpm 11 (Node 22 also ran everything verified here, with an "Unsupported engine" warning).
-- A Postgres (production runs 18; 16 was verified):
-  - Docker: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST_PORT=5433` in `.env`, then
-    `docker compose up -d db` (only the `db` service). Port 5433 on 127.0.0.1.
+- Node 24 (`.nvmrc`) and pnpm 11.
+- A Postgres (production runs 18; 16 also works):
+  - Docker: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` in `.env`, then
+    `docker compose up -d db` (only the `db` service). Port 5432 on 127.0.0.1.
   - No Docker (cloud container, root): `service postgresql start`, then
     `su postgres -c "psql -c \"create user rfp with password '<local-only-password>' superuser\" -c 'create database rfp owner rfp'"`.
     Port 5432.
 - `pnpm install` once.
 - **Cloud sessions (outbound HTTPS goes through a proxy):** Node's built-in `fetch` ignores it (`ENOTFOUND`, "fetch failed"). Prefix every
   command that calls out (`pnpm ingest ...`) with `NODE_USE_ENV_PROXY=1` (Node >= 22.21; `NODE_EXTRA_CA_CERTS` is already set).
-  Verified: `NODE_USE_ENV_PROXY=1 pnpm ingest players` loaded 12,229 players; `pnpm ingest nfl-reference --seasons 2026` loaded 272 games.
 
 ## 2. `.env` (repo root, git-ignored, never committed or printed)
 
 ```
-DATABASE_URL=postgres://rfp:<password>@localhost:<5432|5433>/rfp
+DATABASE_URL=postgres://rfp:<password>@localhost:5432/rfp
 PORT=8000
 PUBLIC_URL=http://localhost:5173
 EXTRA_ORIGINS=http://localhost:5173
 LOG_LEVEL=info
-# TEST_DATABASE_URL=...   only for `pnpm test` (API tests use a real database)
 # BETTER_AUTH_SECRET=...  only for the admin UI: `openssl rand -base64 32`
 ```
 
@@ -75,7 +73,7 @@ pnpm ingest import-config "$PWD/rfp-config.json"             # second pass: fran
 
 - Use **absolute paths** for file arguments: `pnpm ingest` runs inside `apps/ingest`, so a relative path is not found.
 - Never commit `rfp-config.json` (check `git status`; keep it in the scratchpad or add it to `.git/info/exclude`).
-- The config endpoint exists once the release containing it has deployed (it returned 404 before). If it 404s, ask the owner for the
+- If the config endpoint fails, ask the owner for the
   file from Admin → Site & changelog → Download configuration, or use the template below.
 - Template when only a league id is known: copy `.claude/skills/local-dev/local-config.template.json`, replace `SLEEPER_LEAGUE_ID`,
   `year`, `slug`, `type`, and run the same `import-config`. Never guess league ids.
@@ -90,15 +88,18 @@ pnpm --filter @rfp/api dev     # Fastify on :8000 (tsx watch)
 pnpm --filter @rfp/web dev     # Vite on :5173; proxies /api to :8000 like production
 ```
 
-Open `http://localhost:5173`. Verified on an empty migrated database: `curl localhost:8000/healthz` →
-`{"ok":true,"db":true,...}` and `curl localhost:5173/api/site` returns the API's JSON (proxy works). The API reloads on code changes;
+Open `http://localhost:5173`; `curl localhost:5173/api/site` should return the API's JSON. The API reloads on code changes;
 restart it after a `.env` change. Do not run the ingest worker (`pnpm --filter @rfp/ingest dev`): it schedules jobs; use the CLI.
 
 Admin pages (optional): set `BETTER_AUTH_SECRET`, restart the API, `pnpm admin:create-owner --email <you>` (password prompt or
 `ADMIN_PASSWORD`; never print it).
 
-Useful checks: `pnpm --filter @rfp/api show-record <record-id>`, `pnpm --filter @rfp/api sweep-records`,
-`pnpm --filter @rfp/web smoke` (needs the stack running).
+If another copy already uses those ports (a second worktree), pick your own pair. `WEB_URL` points `smoke` at it:
+
+```sh
+PORT=8001 PUBLIC_URL=http://localhost:5174 pnpm --filter @rfp/api dev
+WEB_PORT=5174 API_URL=http://localhost:8001 pnpm --filter @rfp/web dev
+```
 
 ## Live weeks (matchup page, home tiles)
 
@@ -117,5 +118,3 @@ current season: if live projections look like plain actual points, run `pnpm ing
 - Stop the servers when done. Dropping the local database loses nothing: re-seed with section 4.
 - Never point `DATABASE_URL` at anything but a local database. Production changes only by merging to `main`.
 - A finished season is frozen/cached; only the active week changes between syncs.
-- The unit tests (`packages/core/src/win-probability.test.ts`) and the API fixture tests cover the live-projection math without any
-  network.

@@ -10,3 +10,11 @@ backups
 docs
 apps/scraper/bundles
 .espn-profile*
+# Not used by any image; leaving them out keeps the build cache valid when only they change.
+.claude
+.github
+**/*.md
+homelab.yaml
+docker-compose*.yml
+.sops.yaml
+secrets.sops.env*

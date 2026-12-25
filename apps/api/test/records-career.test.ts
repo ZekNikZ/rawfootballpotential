@@ -62,6 +62,33 @@ describe("career standings (doc §2: ties, medians, per-season streaks)", () => 
     expect(win["Team 2"]?.values.winStreak).toBe(1);
   });
 
+  it("a tie inside a run splits it", async () => {
+    // Head-to-head only. Team 1 in 2030 is T W W W L and Team 2 in 2031 loses every game: tie week 3 of both.
+    const streaks = async () => {
+      const win = await w.run("career.win-streak", { seasons: "2030", median: "exclude" });
+      const loss = await w.run("career.loss-streak", { seasons: "2031", median: "exclude" });
+      return [byTeam(win)["Team 1"]?.values.winStreak, byTeam(loss)["Team 2"]?.values.lossStreak];
+    };
+    const setWeek3 = (year: number, team: string, result: string) =>
+      w.db.execute(sql`
+        update game_result g set result = ${result}::result
+        from team_season ts join league_season ls on ls.id = ts.league_season_id
+        where ts.id = g.team_season_id and ls.year = ${year} and ts.name = ${team}
+          and g.week = 3 and g.kind = 'h2h'`);
+    const before = await streaks();
+    try {
+      await setWeek3(2030, "Team 1", "T");
+      await setWeek3(2031, "Team 2", "T");
+      expect([before, await streaks()]).toEqual([
+        [3, 5],
+        [1, 2],
+      ]);
+    } finally {
+      await setWeek3(2030, "Team 1", "W");
+      await setWeek3(2031, "Team 2", "L");
+    }
+  });
+
   it("'Postseason + include medians' counts only postseason games (doc §1.4 bug 1)", async () => {
     const res = await w.run("career.wins", { scope: "postseason", median: "include" });
     const t = byTeam(res);

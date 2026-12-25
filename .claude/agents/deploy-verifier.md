@@ -9,8 +9,8 @@ logged in (`gh auth status`); if not, say so and skip the workflow checks.
 
 Checks (run what you can; report what you could not):
 
-1. **Workflows**: `gh run list --limit 6` — the merge's CI, Release images and Deploy runs all succeeded and Deploy ran
-   for the merge commit (`gh run view <id> --log | grep "healthy after"`). A failed Deploy prints its rollback; report it.
+1. **Workflows**: `gh run list --limit 6` — the merge's CI, Release images and Deploy runs all succeeded and Homelab deploy ran
+   for the merge commit. A failed Deploy prints its rollback; report it.
 2. **Health**: `curl -s https://rawfootballpotential.com/api/healthz` -> `{"ok":true,"db":true,...}`; `lastDaily` / `lastFinalize`
    not older than expected (daily 05:00, finalize Tue/Wed 06:00, America/New_York).
 3. **Front end**: fetch `/`, find `assets/index-*.js|css` in the HTML, fetch each referenced asset (status 200 and the right

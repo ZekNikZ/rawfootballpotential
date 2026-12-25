@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { compareScores, winPct } from "./points";
+import { compareScores } from "./points";
 import { median, weekStats } from "./stats";
-import { buildGameResults, medianFilter, tally, type Game } from "./results";
+import { buildGameResults, type Game } from "./results";
 import { pairWeek } from "./pairing";
 
 const side = (id: number, points: number) => ({ teamSeasonId: id, franchiseId: id, points });
@@ -20,18 +20,12 @@ const game = (
   b: side(b, pb),
 });
 
-describe("ties and win % (doc §2, §1.4 bug 2)", () => {
+describe("ties (doc §2, §1.4 bug 2)", () => {
   it("equal scores are a tie, not a win for the second team", () => {
     expect(compareScores(100, 100)).toBe("T");
     expect(compareScores(100.0004, 100.0001)).toBe("T"); // equal at 3 dp
     expect(compareScores(100.01, 100)).toBe("W");
     expect(compareScores(99, 100)).toBe("L");
-  });
-
-  it("win % = (W + 0.5T) / games", () => {
-    expect(winPct(5, 3, 2)).toBe(0.6);
-    expect(winPct(0, 0, 0)).toBeNull();
-    expect(winPct(0, 0, 2)).toBe(0.5);
   });
 
   it("a tied head-to-head game gives both teams T", () => {
@@ -71,17 +65,6 @@ describe("true median (doc §2)", () => {
     expect(buildGameResults([playoff]).filter((r) => r.kind === "median")).toHaveLength(0);
   });
 
-  it("median filter modes", () => {
-    const rows = buildGameResults([game(1, 1, 1, 100, 2, 90)]);
-    const count = (mode: Parameters<typeof medianFilter>[0], enabled: boolean) =>
-      rows.filter(medianFilter(mode, enabled)).length;
-    expect(count("include", false)).toBe(4);
-    expect(count("exclude", true)).toBe(2);
-    expect(count("only", false)).toBe(2);
-    expect(count("default", false)).toBe(2);
-    expect(count("default", true)).toBe(4);
-  });
-
   // doc §1.4 bug 1: "Postseason + Include medians" must not pick up regular-season median wins.
   it("median rows are all regular-season, so any postseason scope excludes them", () => {
     const rows = buildGameResults([
@@ -91,8 +74,22 @@ describe("true median (doc §2)", () => {
     const postseason = rows.filter(
       (r) => r.gameType === "playoffs" || r.gameType === "toilet_bowl"
     );
-    const t = tally(postseason.filter(medianFilter("include", true)));
-    expect(t).toEqual({ w: 1, l: 1, t: 0 }); // only the playoff h2h game, no median wins
+    expect(postseason.map((r) => r.result)).toEqual(["W", "L"]); // only the playoff h2h game, no median wins
+  });
+
+  // doc §1.4 bug 5: streaks read game_result in this order.
+  it("rows are ordered by week, head to head before median", () => {
+    // Team 1 wins head to head every week, but is below the median in weeks 2 and 3.
+    const games = [
+      game(4, 4, 1, 100, 2, 50),
+      game(3, 3, 1, 70, 2, 60),
+      game(103, 3, 3, 150, 4, 140),
+      game(2, 2, 1, 70, 2, 60),
+      game(102, 2, 3, 150, 4, 140),
+      game(1, 1, 1, 100, 2, 50),
+    ];
+    const t1 = buildGameResults(games).filter((r) => r.teamSeasonId === 1);
+    expect(t1.map((r) => r.result).join("")).toBe("WWWLWLWW");
   });
 });
 

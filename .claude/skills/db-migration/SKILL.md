@@ -8,7 +8,8 @@ description: Change the RFP database schema or the rec_* views safely (Drizzle m
 Deploys run `migrate` automatically before the API and worker start, on production data, with no easy undo. So:
 
 1. **Additive only.** New nullable columns or columns with defaults, new tables, new indexes. Never drop or rename a column the previous
-   image still reads in the same release; do that in a later release (two steps). The deploy rollback restarts the previous images
+   image still reads in the same release, even when asked for a rename: add the new column, copy the data and write both now, drop the old one in a later
+   release, and tell the owner about the second step. The deploy rollback restarts the previous images
    against the already-migrated schema.
 2. Edit the schema in `packages/db/src/schema/*.ts`, then `pnpm db:generate`; **read the generated SQL** (`packages/db/migrations/NNNN_*.sql`).
    Hand-written SQL: `pnpm --filter @rfp/db exec drizzle-kit generate --custom --name=<name>`.
