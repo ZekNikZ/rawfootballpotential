@@ -137,11 +137,12 @@ export function createHandlers(
           "in_season",
           "post_season",
         ]);
-        // The sync resets team_week.result / margin on every week it touches; only derive writes them back, so
-        // derive here or the home page superlatives stay empty until the next finalize.
+        // The sync rewrites every week it touches, completed ones too: it resets team_week.result / margin and the
+        // player_week NFL columns. Put both back, or the home page superlatives and the asleep-at-the-wheel records
+        // stay empty until the next finalize.
         for (const s of seasons) {
           await runSeasonPipeline(db, client, s, { mode: "daily", derive: false });
-          await fillPlayerWeeks(db, s.year, { incompleteOnly: true });
+          await fillPlayerWeeks(db, s.year);
           await deriveSeason(db, s.id);
           await changed(s.id);
         }
