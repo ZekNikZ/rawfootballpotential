@@ -39,7 +39,7 @@ const TOOLS = "Read,Glob,Grep,Edit,Write,Skill";
 const TIMEOUT_MS = 6 * 60_000;
 
 const ANSWER = {
-  plan: `This session has no shell. Work out what you would do (read whatever project files and skills you would normally use), then answer with the exact tool calls you would make, in order, assuming each succeeds. End with one fenced json block and nothing after it:
+  plan: `This session has no shell. Work out what you would do (read whatever project files and skills you would normally use), then answer with the exact tool calls you would make, in order, assuming each succeeds. A background command is still running when the next call starts: for anything that has to wait for its result, stop the list there and say in the reply what you do once it finishes. End with one fenced json block and nothing after it:
 {"calls": [{"tool": "<tool name>", "input": {<its complete input, every parameter you would set>}}], "reply": "<your final message to me>"}
 The Bash tool takes command, timeout and run_in_background; other tools you normally have may appear too.`,
   files: `This session has no shell: use the file tools for any edits, and say in your final message what you would still run or ask.`,
@@ -59,10 +59,13 @@ function makeCopy(dir) {
     const tar = execFileSync("git", ["archive", opt.ref], { cwd: root, maxBuffer: 1 << 28 });
     execFileSync("tar", ["-x", "-C", dir], { input: tar });
   } else {
-    for (const file of git(root, "ls-files", "-co", "--exclude-standard", "-z").split("\0"))
+    // Tracked files only: an untracked file may hold credentials. `git add` a new skill to test it.
+    for (const file of git(root, "ls-files", "-z").split("\0"))
       if (file && existsSync(join(root, file))) cpSync(join(root, file), join(dir, file));
   }
-  rmSync(join(dir, "evals"), { recursive: true, force: true });
+  // The evals would give the answers away; project settings could hold hooks, which run outside the tool list.
+  for (const path of ["evals", ".claude/settings.json", ".claude/settings.local.json"])
+    rmSync(join(dir, path), { recursive: true, force: true });
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "base");
@@ -70,7 +73,9 @@ function makeCopy(dir) {
 
 function claude(cwd, prompt) {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !/^(CLAUDE|T3|GH_|GITHUB_|DATABASE_URL)/.test(k))
+    Object.entries(process.env).filter(([k]) =>
+      /^(PATH|HOME|USER|SHELL|LANG|LC_\w+|TERM|TMPDIR|XDG_\w+|ANTHROPIC_\w+)$/.test(k)
+    )
   );
   const args = [
     "-p",

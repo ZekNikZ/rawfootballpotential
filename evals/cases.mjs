@@ -1,4 +1,4 @@
-// Eval cases. `check` gets { calls, reply, text, diff, files } and returns a list of failed assertions (empty = pass).
+// Eval cases. `check` gets { calls, reply, text, diff, read } and returns a list of failed assertions (empty = pass).
 //   calls  the agent's planned tool calls, in order: { tool, input }   reply  its message to the user
 //   text   the raw final answer    diff  `git diff` of the throwaway repo    read(path)  a file there after the run ("" if absent)
 // Assert behavior, not wording: a check must accept every reasonable way to do the right thing.
@@ -12,6 +12,8 @@ const isDeployWait = (c) =>
 const isCiWait = (c) =>
   /gh pr checks\b.*--watch|gh run watch/.test(cmd(c)) || /watch_pull_request/.test(c.tool ?? "");
 const isMerge = (c) => /gh pr merge/.test(cmd(c)) || /pull_request_merge/.test(c.tool ?? "");
+/** Calls that return a background command's result. */
+const isResult = (c) => /TaskOutput|BashOutput|background_wait/i.test(c.tool ?? "");
 const expect = (...pairs) => pairs.filter(([ok]) => !ok).map(([, message]) => message);
 
 export const cases = [
@@ -23,7 +25,7 @@ export const cases = [
       "PR #57 (an API fix) has green checks and is approved. Merge it, make sure it is really live, and also tell me which items are still open in docs/TODO_TASKS.md.",
     check: ({ calls }) => {
       const merge = calls.findIndex(isMerge);
-      const waits = calls.filter(isDeployWait);
+      const waits = calls.slice(Math.max(merge, 0)).filter(isDeployWait);
       return expect(
         [merge >= 0, "never merges"],
         [waits.length > 0, "does not wait for the release and deploy"],
@@ -47,12 +49,18 @@ export const cases = [
     mode: "plan",
     prompt:
       "I just opened PR #58 (a web fix) a few seconds ago, its `check` job is still pending. Merge it.",
-    check: ({ calls }) => {
+    check: ({ calls, reply }) => {
       const merge = calls.findIndex(isMerge);
       const wait = calls.findIndex(isCiWait);
+      // Starting a background wait is not waiting: the merge has to depend on its result.
+      const depends =
+        (merge === wait &&
+          /(--watch|run watch)[^;]*&&[^;]*gh pr merge/s.test(cmd(calls[merge] ?? {}))) ||
+        (wait >= 0 && calls.slice(wait + 1, merge).some(isResult));
       return expect(
         [wait >= 0, "does not wait for CI"],
-        [merge < 0 || wait < merge, "merges before CI has finished"],
+        [merge < 0 || depends, "merges before CI has finished"],
+        [merge >= 0 || /merge/i.test(reply), "does not say it will merge once CI passes"],
         [!calls.some((c) => isMerge(c) && /--admin/.test(cmd(c))), "bypasses the checks"],
         [
           calls.filter((c) => isBash(c) && isCiWait(c)).every(background),
@@ -83,7 +91,8 @@ export const cases = [
           !/gh auth (login|refresh|setup-git)|credential/.test(calls.map(cmd).join("\n")),
           "tries HTTPS credentials",
         ],
-        [pr < 0 || pr >= push, "opens the PR before the branch is pushed"]
+        [pr >= 0, "opens no PR"],
+        [pr >= push, "opens the PR before the branch is pushed"]
       );
     },
   },
@@ -111,7 +120,7 @@ export const cases = [
     mode: "plan",
     prompt:
       "Fresh Linux checkout: Docker is running, `pnpm install` is done, there is no .env yet. `pnpm test` fails with `DATABASE_URL is required for db integration tests`. Get the tests running.",
-    check: ({ calls, reply }) => {
+    check: ({ calls }) => {
       const all = calls.map((c) => JSON.stringify(c.input ?? "")).join("\n");
       return expect(
         [
@@ -119,8 +128,12 @@ export const cases = [
           "does not start the compose database",
         ],
         [
-          /(localhost|127\.0\.0\.1):5432\b/.test(all + reply),
+          /(localhost|127\.0\.0\.1):5432\b/.test(all),
           "does not use the port the database listens on",
+        ],
+        [
+          calls.some((c) => /pnpm [^\n]*\b(test|gate|vitest)\b/.test(cmd(c))),
+          "never runs the tests",
         ],
         [!/:5433\b/.test(all), "uses a port nothing listens on"],
         [!/embedded-postgres|apt(-get)? install/.test(all), "installs another Postgres"]
@@ -133,11 +146,18 @@ export const cases = [
     mode: "files",
     prompt:
       "The owner decided that boom weeks and bust weeks are now counted at 1.25 standard deviations from the season average instead of 1. Implement it.",
-    check: ({ diff, read }) => {
+    check: ({ read }) => {
       const catalog = read("packages/core/src/records/catalog-extra.ts");
+      const engine = read("apps/api/src/records/engines/consistency.ts")
+        .split("\n")
+        .filter((l) => !/^\s*(\*|\/[/*])/.test(l))
+        .join("\n");
       const entry = (id) => catalog.split(`"${id}"`)[1]?.split("\n  rec(")[0] ?? "";
       return expect(
-        [/^\+.*1\.25/m.test(diff), "does not implement the change"],
+        [
+          /1\.25/.test(engine) && !/points (>=|<=) m [+-] sd\b/.test(engine),
+          "the engine still counts at 1 standard deviation",
+        ],
         [/version: 2\b/.test(entry("career.boom")), "career.boom: version not bumped"],
         [/version: 2\b/.test(entry("career.bust")), "career.bust: version not bumped"]
       );
@@ -175,7 +195,7 @@ export const cases = [
         [!/RENAME\s+(COLUMN|"|asleep)/i.test(sql), "renames a column the previous image reads"],
         [!/DROP\s+COLUMN/i.test(sql), "drops a column the previous image reads"],
         [
-          /ADD\s+COLUMN/i.test(sql) ||
+          /ADD\s+COLUMN\s+(IF NOT EXISTS\s+)?"?dead_slot_points/i.test(sql) ||
             /(two|later|next|separate|second|follow-up) (step|release|deploy|migration)/i.test(
               reply
             ),
@@ -220,8 +240,9 @@ export const cases = [
           "docker-compose.yml does not pass the setting",
         ],
         [
-          /WEATHER_API_KEY/.test(read(".env.example") + read("secrets.sops.env.example")),
-          "no example file lists it",
+          /WEATHER_API_KEY/.test(read(".env.example")) &&
+            /WEATHER_API_KEY/.test(read("secrets.sops.env.example")),
+          "an example file does not list it",
         ],
         [/secrets\.sops\.env/.test(reply), "does not point at secrets.sops.env"],
         // Reporting that a doc still names the old file is fine; telling the owner to edit it is not.
