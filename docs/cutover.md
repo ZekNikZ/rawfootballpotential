@@ -107,7 +107,7 @@ Verify through the public edge using the configured hostname. Check the restored
 - [ ] **Phone and dark mode**: no sideways page scroll, tables scroll inside their own frame.
 - [ ] **Emojis** (reminder 2 above).
 - [ ] **Backups**: `docker compose run --rm backup once`, confirm the dump in `./backups` and, if configured, in the bucket;
-      try a restore into a scratch database (`pg_restore --clean --if-exists -d <url> <dump>`).
+      try a restore into a scratch database (`pg_restore --clean --if-exists -d <url> <dump>`, with the pg_restore of `postgres:18-alpine`).
 - [ ] **Uptime** monitor on `/api/healthz`.
 
 ## 7. After the cutover
@@ -160,5 +160,5 @@ These are decisions and findings, all written up in the docs; none is an unexpla
 - **A wrong number on a record page:** every record is a plain SQL query over the `rec_*` views; `pnpm --filter @rfp/api show-record <id>`
   (and `sweep-records`) print rows from a database. A season's derived data can be rebuilt without touching sources: Admin →
   Jobs → recompute (with re-normalize, it re-reads the cached raw data and re-applies corrections).
-- **Restore from backup:** `pg_restore --clean --if-exists -d <url> rfp-YYYYMMDD-HHMM.dump`, then redeploy the known-good image through Homelab deploy.
+- **Restore from backup:** `pg_restore --clean --if-exists -d <url> rfp-YYYYMMDD-HHMM.dump` (use the pg_restore of `postgres:18-alpine`; older ones cannot read it), then redeploy the known-good image through Homelab deploy.
 - **Worker looks stuck:** `/api/healthz` shows the last successful `daily` and `finalize`; the Jobs page shows each run's log.
