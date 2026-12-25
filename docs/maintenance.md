@@ -88,14 +88,14 @@ font stack (`apps/web/src/theme.ts`) after the system text fonts and before the 
 navigation (`Layout.tsx`); the font is OFL and the artwork CC-BY 4.0, so keep the credit. Noto Color Emoji from fontsource was
 tried first: its split files rendered blank in Chrome on Windows. Keycap emojis (1️⃣) are not in Twemoji and use the system font.
 
-`apps/web/src/assets/twemoji-site.woff2` is a 6 KB cut of that font with only the emojis in the site's own text. It comes first in
-the font stack, so the 476 KB font downloads only when a page shows another emoji (a team name, a changelog entry). An emoji
-missing from the cut still renders, it just costs the big download; after adding one to the UI, add it to `--text` and rebuild
+`apps/web/src/assets/twemoji-site.woff2` is a 32 KB cut of that font: the emojis in the site's own text, those in team names so
+far, and about 130 common ones. It comes first in the font stack, so the 476 KB font downloads only when a page shows an emoji
+outside the cut. Such an emoji still renders, it just costs the big download; to add one, add it to `--text` and rebuild
 (needs `pip install fonttools brotli`), from `apps/web`:
 
 ```sh
 python -m fontTools.subset node_modules/twemoji-colr-font/twemoji.woff2 --flavor=woff2 --layout-features='*' \
-  --text="⛔✅⭐🎢🏅🏆🏈💥💩📅📊📖🔁🔥🔷😅🤡🥇🥈🥉🥊🥶🧠🧡🪑" --output-file=src/assets/twemoji-site.woff2
+  --text="⛔✅⭐🎢🏅🏆🏈💥💩📅📊📖🔁🔥🔷😅🤡🥇🥈🥉🥊🥶🧠🧡🪑🍼💀😩🪦😀😁😂🤣😃😄😆😉😊😋😎😍🥰😘🙂🤔😐😑😶🙄😏😮😴😭😢😤😠😡🤬🤯😱😨🥵🤢🤮🤠🥳😈👿👻👽🤖🎃💯💪👀👑👊👍👎👏🙏🤝🖕🤘🐐🐶🐺🦊🐻🐯🦁🐴🦄🐷🐸🐔🦅🦆🐍🐢🐊🦈🐬🐳🐂🐃🐏🦬🍺🍻🍆🍑🌮🍕🍔🍗🌭🎉🎯🎲🎰🏟🏀⚾⚽💣🔪🔫🚀🚂🚑🚨⚡❄🌊🌪💧💰💸🗑🚽💔❤🖤💙💚💛💜📈📉❌⚰🩸" --output-file=src/assets/twemoji-site.woff2
 ```
 
 ## 6b. Stale tabs after a deploy
