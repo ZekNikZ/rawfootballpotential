@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Waits for a merge commit's Release images run and the Homelab deploy it triggered, then checks the live site. Takes 3-8
 # minutes, so run it in the background: `bash .claude/skills/post-deploy-verify/wait-deploy.sh [merge-sha]`.
-# Exits non-zero as soon as a run fails or is missing. Default commit: the tip of origin/main.
+# Exits non-zero as soon as a run fails or is missing. Default commit: the tip of main on GitHub.
 set -euo pipefail
 
-sha=$(git rev-parse --verify "${1:-origin/main}^{commit}")
+# Ask GitHub, not the local clone: it may not have fetched the merge commit yet.
+sha=$(gh api "repos/{owner}/{repo}/commits/${1:-main}" --jq .sha)
 echo "commit $sha"
 
 wait_run() { # workflow file, then the `gh run list` arguments that print the id of the wanted run; sets $id
