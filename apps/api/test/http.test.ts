@@ -419,6 +419,12 @@ describe("site, health and blog", () => {
     ]);
   });
 
+  it("asks Wix for WebP cover images", () => {
+    const wix = "https://static.wixstatic.com/media/a~mv2.png/v1/fit/w_960,h_640,al_c,q_80/file";
+    const xml = `<rss version="2.0"><channel><item><enclosure url="${wix}.png"/></item></channel></rss>`;
+    expect(parseFeed(xml)[0]?.imgSrc).toBe(`${wix}.webp`);
+  });
+
   it("proxies the blog feed, caches it, and serves the stale copy when the source is down", async () => {
     const original = globalThis.fetch;
     let calls = 0;

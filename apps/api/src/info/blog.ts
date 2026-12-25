@@ -25,6 +25,10 @@ const text = (v: unknown): string => {
   return String(v);
 };
 
+/** Wix converts to the extension in the URL. The feed asks for PNG, which is over ten times the size of WebP for a photo. */
+const smallerImage = (url: string) =>
+  url.replace(/^(https:\/\/static\.wixstatic\.com\/.+\/file)\.png$/, "$1.webp");
+
 export function parseFeed(xml: string): BlogPost[] {
   const doc = parser.parse(xml) as { rss?: { channel?: { item?: unknown } } };
   const raw = doc.rss?.channel?.item;
@@ -38,7 +42,7 @@ export function parseFeed(xml: string): BlogPost[] {
       date: Number.isNaN(date.getTime()) ? "" : date.toISOString(),
       author: text(it["dc:creator"]),
       previewText: text(it.description),
-      imgSrc: enclosure?.["@_url"] ? String(enclosure["@_url"]) : null,
+      imgSrc: enclosure?.["@_url"] ? smallerImage(String(enclosure["@_url"])) : null,
     };
   });
 }
