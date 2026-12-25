@@ -27,7 +27,7 @@ Data flow: sources -> `raw_payload` (every response cached) -> normalize -> cano
 
 ```sh
 pnpm install
-pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm db:check   # the full gate (turbo runs per package)
+pnpm gate   # the full gate: lint, typecheck, format:check, test, db:check side by side (prints failures only)
 pnpm db:generate                       # new migration after a schema change (then pnpm db:migrate)
 pnpm --filter @rfp/api show-record <record-id>   # print a record's rows from the dev DB
 pnpm --filter @rfp/api sweep-records             # run every record x common params; must finish with no failures
@@ -67,7 +67,7 @@ Dev DB: Postgres in docker (`rfp-db-1`, host port 5433); `.env` at the repo root
 ## Production and workflow facts
 
 - Live at https://rawfootballpotential.com on a homelab VM (docker compose in `/opt/rfp`, TLS outside the stack).
-  **A merge to `main` deploys**: Release images (GitHub-hosted) -> Deploy (self-hosted runner on the VM,
+  **A merge to `main` deploys** (unless it touches only `docs/`, `.claude/` or `*.md`): Release images (GitHub-hosted) -> Deploy (self-hosted runner on the VM,
   `.github/workflows/deploy.yml`): backup, `RFP_TAG` = commit SHA, compose pull/up, wait for `/api/healthz`, automatic
   rollback if unhealthy. Migrations run first and are never reversed.
 - Cache busting: bump a record's `version` in the catalog when its output changes; bump `DERIVE_VERSION` when derive

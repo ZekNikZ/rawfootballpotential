@@ -62,7 +62,7 @@ Rules every engine follows:
 ```sh
 pnpm --filter @rfp/api show-record <id>      # eyeball the top rows; cross-check one number with a SQL query
 pnpm --filter @rfp/api sweep-records         # no failures across filters
-pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm db:check
+pnpm gate   # lint, typecheck, format:check, test, db:check side by side
 ```
 
 If the UI needs a new column type or filter, see `apps/web/src/api/schemas.ts` (zod) and the records page components;

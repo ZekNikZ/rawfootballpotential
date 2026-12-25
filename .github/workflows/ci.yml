@@ -5,8 +5,19 @@ on:
   push:
     branches: [main, rewrite]
 
+# Two jobs side by side: neither needs the other, and only the tests need Postgres.
 jobs:
-  check:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run lint typecheck
+
+  test:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -23,7 +34,6 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm turbo run lint typecheck
       - run: pnpm db:migrate # migrations must apply cleanly to an empty DB
       - run: pnpm db:check # drizzle-kit check: schema and committed migrations agree
       - run: pnpm turbo run test # unit + integration (against the service DB)

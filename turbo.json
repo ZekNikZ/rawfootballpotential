@@ -9,8 +9,11 @@
       "outputs": ["dist/**"]
     },
     "lint": {},
-    "typecheck": {},
-    "test": {},
+    "transit": { "dependsOn": ["^transit"] },
+    "typecheck": { "dependsOn": ["transit"] },
+    "test": { "dependsOn": ["transit"] },
+    "db:check": {},
+    "//#format:check": { "cache": false },
     "dev": {
       "cache": false,
       "persistent": true
