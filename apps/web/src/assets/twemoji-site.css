@@ -1,0 +1,5 @@
+/* Only the emojis this site writes itself: 6 KB instead of the full font's 476 KB. See docs/maintenance.md section 6. */
+@font-face {
+  font-family: "Twemoji Site";
+  src: url("./twemoji-site.woff2") format("woff2");
+}
