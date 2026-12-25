@@ -100,6 +100,13 @@ Admin pages (optional): set `BETTER_AUTH_SECRET`, restart the API, `pnpm admin:c
 Useful checks: `pnpm --filter @rfp/api show-record <record-id>`, `pnpm --filter @rfp/api sweep-records`,
 `pnpm --filter @rfp/web smoke` (needs the stack running).
 
+If another copy already uses those ports (a second worktree), pick your own pair. `WEB_URL` points `smoke` at it:
+
+```sh
+PORT=8001 PUBLIC_URL=http://localhost:5174 pnpm --filter @rfp/api dev
+WEB_PORT=5174 API_URL=http://localhost:8001 pnpm --filter @rfp/web dev
+```
+
 ## Live weeks (matchup page, home tiles)
 
 Refresh the current week from Sleeper (what the scheduled `live` job does), then reload the page (it refetches every 30 s while the
