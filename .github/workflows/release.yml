@@ -3,6 +3,8 @@ name: Release images
 on:
   push:
     branches: [main]
+    # Nothing here reaches an image or the server's configuration: no release, so no deploy. (Tags ignore this filter.)
+    paths-ignore: ["docs/**", ".claude/**", "**/*.md"]
     tags: ["v*"]
   workflow_dispatch:
 
