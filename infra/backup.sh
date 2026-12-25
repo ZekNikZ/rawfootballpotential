@@ -3,7 +3,8 @@
 #   backup.sh          loop forever (container default)
 #   backup.sh once     single backup, e.g. `docker compose run --rm backup once`
 # Restore: pg_restore --clean --if-exists -d "$DATABASE_URL" rfp-YYYYMMDD-HHMM.dump
-# (needs a pg_restore built with zstd, 16 or newer; the one in this image is.)
+# No extra flags, but pg_restore must be 16 or newer and built with zstd (the one in this image is), and it needs about
+# 140 MB of memory.
 set -eu
 
 run_backup() {
