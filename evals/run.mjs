@@ -120,7 +120,7 @@ async function runOnce(testCase, n, outDir) {
       .map((l) => JSON.parse(l));
     const result = events.findLast((e) => e.type === "result");
     if (!result || result.is_error)
-      return { failures: [`run error: ${result?.result ?? err ?? "no result"}`], cost: 0 };
+      return { error: result?.result || err || "no result", failures: [], cost: 0 };
     const text = result.result ?? "";
     const plan = testCase.mode === "plan" ? parsePlan(text) : { calls: [], reply: text };
     git(repo, "add", "-A");
@@ -147,21 +147,25 @@ const queue = selected.flatMap((c) =>
 );
 const total = queue.length;
 let passed = 0;
+let scored = 0;
+let aborted = false;
 let cost = 0;
 await Promise.all(
   Array.from({ length: Number(opt.jobs) }, async () => {
-    for (let job; (job = queue.shift());) {
-      const { failures, cost: spent } = await runOnce(job.c, job.n, outDir);
+    for (let job; !aborted && (job = queue.shift());) {
+      const { error, failures, cost: spent } = await runOnce(job.c, job.n, outDir);
       cost += spent;
-      if (!failures.length) passed++;
-      console.log(
-        `${failures.length ? "FAIL" : "pass"}  ${job.c.id} #${job.n}${failures.length ? `  ${failures.join("; ")}` : ""}`
-      );
+      // A run that never finished (usage limit, timeout) says nothing about the context: report it, stop, do not score it.
+      if (error) aborted = true;
+      else scored++;
+      if (!error && !failures.length) passed++;
+      const status = error ? "ERROR" : failures.length ? "FAIL" : "pass";
+      console.log([status, `${job.c.id} #${job.n}`, error ?? failures.join("; ")].join("  "));
     }
   })
 );
 console.log(
-  `\n${opt.ref ?? "working tree"}: ${passed}/${total} runs passed (${opt.model}, effort ${opt.effort}, $${cost.toFixed(2)})`
+  `\n${opt.ref ?? "working tree"}: ${passed}/${scored} runs passed, ${total - scored} not scored (${opt.model}, effort ${opt.effort}, $${cost.toFixed(2)})`
 );
 console.log(`transcripts: ${outDir}`);
 process.exitCode = passed === total ? 0 : 1;

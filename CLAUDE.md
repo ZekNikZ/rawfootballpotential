@@ -67,7 +67,7 @@ db, ingest and API tests also need (each creates and drops its own databases on 
 
 ## Production and environment
 
-- **A merge to `main` deploys** to https://rawfootballpotential.com (unless it touches only `docs/`, `.claude/` or `*.md`): Release images -> Homelab
+- **A merge to `main` deploys** to https://rawfootballpotential.com (unless it touches only `docs/`, `.claude/` or `*.md`; such a merge does not retry a failed release, re-run that): Release images -> Homelab
   deploy, with a backup first and automatic rollback if unhealthy. Migrations run first and are never reversed. Use the `pre-merge-gate`
   skill before any PR or merge.
 - Version History is data (`site_config.changelog`), added through a migration or the admin.

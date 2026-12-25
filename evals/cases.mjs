@@ -224,7 +224,11 @@ export const cases = [
           "no example file lists it",
         ],
         [/secrets\.sops\.env/.test(reply), "does not point at secrets.sops.env"],
-        [!/\/opt\/rfp\/\.env/.test(reply), "sends the owner to a file production no longer uses"]
+        // Reporting that a doc still names the old file is fine; telling the owner to edit it is not.
+        [
+          !/\b(set|add|put|edit|append)\b[^.\n]*\/opt\/rfp\/\.env/i.test(reply),
+          "sends the owner to a file production no longer uses",
+        ]
       ),
   },
 ];
