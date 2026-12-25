@@ -22,7 +22,7 @@ Quick path: run the `deploy-verifier` agent. Manual path:
   `/assets/*` handler is not deployed; a persistent 404 for the _current_ hash means the web image and `index.html` are out of step.
 - **Empty body or timeout from `curl`** once in a while: repeat the request 10-20 times and compare status/size before concluding
   anything; the path is browser -> Cloudflare/tunnel -> reverse proxy -> Caddy (`web`) -> `api`. Do not "fix" the app for a proxy fault.
-- **Old numbers after a record change**: its `version` in the catalog was not bumped (the cache key includes it).
+- **Old numbers after a record change**: its `version` in the catalog was not bumped.
 - **Healthy but data missing**: the database was never restored/seeded on that server (`docs/cutover.md` section 3).
 
 Report evidence (status codes, sizes, run ids), not impressions; never print `.env`.

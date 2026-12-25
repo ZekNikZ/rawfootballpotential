@@ -11,7 +11,7 @@ description: Diagnose a wrong number on the RFP site, a stuck or failing job, a 
 2. `pnpm --filter @rfp/api show-record <id>` against the dev DB (or point `DATABASE_URL` at a restored copy of prod; never write to prod from a laptop).
 3. Every record is a plain query over `rec_*` views: read the engine in `apps/api/src/records/engines/`, then re-derive one row by hand with SQL.
 4. Check the definition in `docs/records-architecture.md` 3.11.3 first: many "wrong" numbers are a documented decision (two-week 2020 games, byes, ties, median handling, current-manager labels, bracket-based placements).
-5. Stale after a code change? See `add-metric` step 7 (the cache is keyed by data version): recompute the season.
+5. Stale after a code change? The record's `version` was not bumped (`add-metric` step 7).
 6. If the source data is wrong (score, game type, placement) on a **Sleeper** season, the owner can add a correction in Admin with a reason; it survives re-ingest. ESPN seasons are not correctable: fix the bundle or importer and re-import.
 
 ## Jobs
@@ -40,4 +40,4 @@ Nothing to do: `season-rollover` picks it up. If it did not, run `pnpm ingest ro
 
 ## Never
 
-Write to Mongo; edit production rows by hand to "fix" a number; print `.env`; skip the unmatched-player queue; guess a record's semantics.
+Edit production rows by hand to "fix" a number; skip the unmatched-player queue.

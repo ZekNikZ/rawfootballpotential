@@ -14,11 +14,8 @@ files (do not build it with defaults to be confirmed later), then record it in
 
 ## 1. Can it be computed from data that already exists?
 
-Look at what is available before adding anything: the `rec_*` views (`packages/db/migrations/0001_rec_views.sql` and
-later `CREATE OR REPLACE` migrations), `team_week_stats`, `game_result`, `team_season_week`, `player_tenure`, transactions.
-
-- **Yes** -> steps 2-3 and 5-7 only.
-- **No, it needs a per-week or per-team value stored** (like asleep-at-the-wheel) -> also step 4.
+Look first: the `rec_*` views (`packages/db/migrations/0001_rec_views.sql` and later `CREATE OR REPLACE` migrations), `team_week_stats`,
+`game_result`, `team_season_week`, `player_tenure`, transactions. Step 4 is only for a record that needs a new stored value.
 
 ## 2. Catalog entry (`packages/core/src/records/catalog-extra.ts`, or `catalog.ts` for base records)
 
@@ -44,12 +41,10 @@ Rules every engine follows:
 
 ## 4. Only if it needs stored data
 
-1. Add the column in `packages/db/src/schema/derived.ts` (or the right schema file); `pnpm db:generate`; read the SQL it wrote.
-   Keep migrations additive (nullable or with a default) so the previous image still works after the migration.
-2. If a view must expose it: a new migration with `CREATE OR REPLACE VIEW` (new columns **last**), as `0006` did.
-3. Compute it in `apps/ingest/src/derive/derive.ts` (pure logic belongs in `packages/core` with its own unit test).
-4. **Bump `DERIVE_VERSION`** in `derive.ts`. On the next start the worker re-derives every season whose derive version is behind.
-5. Re-derive the dev DB: `pnpm ingest derive`.
+1. Add the column and, if a view must expose it, the view migration: follow the `db-migration` skill.
+2. Compute it in `apps/ingest/src/derive/derive.ts` (pure logic belongs in `packages/core` with its own unit test).
+3. **Bump `DERIVE_VERSION`** in `derive.ts`. On the next start the worker re-derives every season whose derive version is behind.
+4. Re-derive the dev DB: `pnpm ingest derive`.
 
 ## 5. Tests
 
@@ -63,7 +58,7 @@ Rules every engine follows:
 ```sh
 pnpm --filter @rfp/api show-record <id>      # eyeball the top rows; cross-check one number with a SQL query
 pnpm --filter @rfp/api sweep-records         # no failures across filters
-pnpm gate   # lint, typecheck, format:check, test, db:check side by side
+pnpm gate
 ```
 
 If the UI needs a new column type or filter, see `apps/web/src/api/schemas.ts` (zod) and the records page components;
@@ -76,9 +71,8 @@ changed. Commit on a branch; open a PR only if asked. In your answer say which c
 
 - **new record from existing data:** deploy images only; the first request computes and caches it;
 - **new derived column / derive change:** migration + `DERIVE_VERSION` bump; the worker re-derives on start, watch Admin -> Jobs;
-- **changed definition of an existing record:** increment its `version` in the catalog (`RecordDef.version`, default 1). It is part of
-  the response-cache key (`versionKey` in `apps/api/src/records/run.ts`), so old cached answers stop matching on deploy and the API
-  pre-warms the new ones at startup; no recompute is needed. Records sharing an engine do not share a version: if you change shared
+- **changed definition of an existing record:** increment its `version` in the catalog (default 1), which is part of the response-cache key; the
+  API pre-warms the new answers at startup and no recompute is needed. Records sharing an engine do not share a version: if you change shared
   engine code, bump every record that uses that engine. If the engine reads seasons outside the Seasons filter (as the power rating
   does to calibrate its scale), set `readsAllSeasons: true` on the record so its cache key covers every season. Bump `RESPONSE_VERSION` in `run.ts` only when the shape of _every_
-  response changes. A _derive_ change bumps `DERIVE_VERSION` (see step 4) instead.
+  response changes. A _derive_ change bumps `DERIVE_VERSION` instead.

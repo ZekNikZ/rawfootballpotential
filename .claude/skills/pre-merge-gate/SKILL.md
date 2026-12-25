@@ -5,11 +5,11 @@ description: The checks to run, and the PR/merge routine, before anything reache
 
 # Before merging (a merge to `main` deploys to production)
 
-1. Work on a branch from an up-to-date `main`; never push to `main` directly; never force-push.
+1. Work on a branch from an up-to-date `main`.
 2. The gate, all must pass (CI runs the same on GitHub-hosted runners):
 
    ```sh
-   pnpm gate   # lint, typecheck, format:check, test, db:check side by side
+   pnpm gate
    ```
 
    (`npx prettier --write <files>` fixes format. Tests need the dev Postgres container running.)
@@ -30,5 +30,3 @@ description: The checks to run, and the PR/merge routine, before anything reache
    never block on them in the foreground or poll by hand, and do not batch other tool calls behind the wait), then `post-deploy-verify`. A red Deploy has rolled back automatically.
 6. Update `docs/TODO_TASKS.md`, `CLAUDE.md` and the skills if the change affects them (`docs-keeper` agent).
 7. User-visible release? -> `changelog-entry` skill.
-
-Hard rules: no secrets in commits or output; Mongo read-only; Sleeper politeness; ask before guessing what a record means.
