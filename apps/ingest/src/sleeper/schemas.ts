@@ -188,7 +188,6 @@ export const sleeperProjection = z.object({
   player_id: idStr,
   stats: z.record(z.string(), z.number()).nullish(),
 });
-export type SleeperProjection = z.infer<typeof sleeperProjection>;
 
 export const sleeperUserLeague = z.object({
   league_id: idStr,

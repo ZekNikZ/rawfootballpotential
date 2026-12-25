@@ -3,10 +3,9 @@ import {
   leagueSeason,
   leagueSeasonWeek,
   rosterCurrent,
-  teamSeason,
   type Db,
 } from "@rfp/db";
-import { and, eq, inArray, max } from "@rfp/db";
+import { eq, inArray, max } from "@rfp/db";
 import { FOREVER, hours, minutes, type FreshnessPolicy } from "../lib/raw-store";
 import { log } from "../lib/log";
 import type { SleeperClient } from "./client";
@@ -357,22 +356,7 @@ async function syncRosterCurrent(
   for (const b of chunk(rows, 2000)) if (b.length) await db.insert(rosterCurrent).values(b);
 }
 
-/** Convenience: all Sleeper league seasons in the database. */
-export async function sleeperSeasonIds(db: Db, slug?: string): Promise<number[]> {
-  const rows = await db
-    .select({ id: leagueSeason.id, year: leagueSeason.year, slug: leagueTable.slug })
-    .from(leagueSeason)
-    .innerJoin(leagueTable, eq(leagueTable.id, leagueSeason.leagueId))
-    .where(and(eq(leagueSeason.source, "sleeper"), eq(leagueSeason.enabled, true)));
-  return rows
-    .filter((r) => !slug || r.slug === slug)
-    .sort((a, b) => a.year - b.year)
-    .map((r) => r.id);
-}
-
-void teamSeason;
-
-/** Create (or refresh) the league_season row for a Sleeper league id; used by migrate:mongo and season rollover. */
+/** Create (or refresh) the league_season row for a Sleeper league id; used by season rollover. */
 export async function bootstrapSleeperSeason(
   db: Db,
   client: SleeperClient,

@@ -1,6 +1,6 @@
 import type { Db } from "@rfp/db";
 import { z } from "zod";
-import { RawStore, FOREVER, hours, type FreshnessPolicy } from "../lib/raw-store";
+import { RawStore, type FreshnessPolicy } from "../lib/raw-store";
 import type { SleeperClient } from "./client";
 
 export type WeekProjections = Map<string, number>;
@@ -59,5 +59,3 @@ export async function loadProjections(
   }
   return out;
 }
-
-export const PROJECTION_POLICY = { completed: FOREVER, active: hours(6) };

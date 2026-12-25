@@ -1,4 +1,4 @@
-import { bumpDataVersion, league, leagueSeason, siteConfig, and, asc, eq, inArray } from "@rfp/db";
+import { bumpDataVersion, league, leagueSeason, siteConfig, and, asc, eq } from "@rfp/db";
 import {
   DATA_FLAGS,
   changelogInput,
@@ -182,6 +182,4 @@ export function registerConfigRoutes(app: FastifyInstance, deps: AdminDeps) {
     await audit(db, req.admin!, "season.add", "league_season", null, null, input);
     return reply.code(202).send({ queued: true, jobId });
   });
-
-  void inArray;
 }

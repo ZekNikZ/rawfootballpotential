@@ -14,14 +14,6 @@ const chunk = <T>(arr: readonly T[], size: number): T[][] => {
   return out;
 };
 
-/**
- * Transaction corrections: an `override` row (entity 'transaction', field 'status', value 'reversed') keyed by the
- * Sleeper transaction id marks a transaction the commissioner reversed. It is stored like a failed claim, so no record
- * and no roster tenure counts it, and the Transactions page shows it with the reason.
- */
-export const transactionOverrideKey = (leagueSeasonId: number, externalId: string) =>
-  `ls:${leagueSeasonId}:x:${externalId}`;
-
 export interface SyncTransactionsInput {
   leagueSeasonId: number;
   /** week -> transactions fetched for that week; weeks listed here are replaced. */
@@ -59,6 +51,9 @@ export async function syncTransactions(
       and(eq(transaction.leagueSeasonId, input.leagueSeasonId), inArray(transaction.week, weeks))
     );
 
+  // Transaction corrections: an `override` row (value 'reversed') keyed by the Sleeper transaction id marks a transaction
+  // the commissioner reversed. It is stored like a failed claim, so no record and no roster tenure counts it, and the
+  // Transactions page shows it with the reason.
   const reversed = new Map<string, string>();
   for (const o of await db
     .select()

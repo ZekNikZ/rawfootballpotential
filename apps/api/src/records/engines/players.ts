@@ -1,13 +1,6 @@
 import { sql } from "@rfp/db";
 import type { SQL } from "@rfp/db";
-import {
-  inList,
-  scopeCond,
-  seasonCond,
-  weeksCond,
-  type RankedRow,
-  type RunContext,
-} from "../context";
+import { scopeCond, seasonCond, weeksCond, type RankedRow, type RunContext } from "../context";
 import { rankRows } from "../rank";
 
 const strList = (values: readonly string[]): SQL =>
@@ -92,5 +85,3 @@ export async function playerSeasonRecord(ctx: RunContext): Promise<RankedRow[]> 
     join league_season ls on ls.id = a.league_season_id`;
   return rankRows(ctx, inner);
 }
-
-void inList;

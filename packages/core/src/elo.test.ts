@@ -6,7 +6,6 @@ import {
   computePower,
   expectedScore,
   weightedPlacement,
-  winChance,
   type EloGame,
   type EloOptions,
   type GameKind,
@@ -172,9 +171,9 @@ describe("computeElo", () => {
     expect(r[1]!.games).toBe(1);
   });
 
-  it("winChance is 50% at the start rating and follows the Elo curve", () => {
-    expect(winChance(1500)).toBeCloseTo(0.5, 9);
-    expect(winChance(1700)).toBeCloseTo(1 / (1 + Math.pow(10, -200 / 400)), 9);
+  it("expectedScore is 50% for equal ratings and follows the Elo curve", () => {
+    expect(expectedScore(1500, 1500)).toBeCloseTo(0.5, 9);
+    expect(expectedScore(1700, 1500)).toBeCloseTo(1 / (1 + Math.pow(10, -200 / 400)), 9);
     expect(DEFAULT_ELO).toMatchObject({ k: 32, anchor: 1387.5, decay: 0.25, marginShare: 0.5 });
   });
 });

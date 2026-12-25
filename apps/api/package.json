@@ -18,7 +18,6 @@
     "dist"
   ],
   "dependencies": {
-    "@fastify/cookie": "^11.1.2",
     "@fastify/multipart": "^10.1.2",
     "@rfp/core": "workspace:*",
     "@rfp/db": "workspace:*",

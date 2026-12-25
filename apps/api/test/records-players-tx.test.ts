@@ -1,4 +1,4 @@
-import { recordCache, sql, dataVersion, eq } from "@rfp/db";
+import { sql, dataVersion, eq } from "@rfp/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_CATALOG, getRecordDef } from "@rfp/core";
 import { prewarmLeague } from "../src/records/prewarm";
@@ -12,10 +12,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await w?.close();
 });
-
-type Res = Awaited<ReturnType<World["run"]>>;
-const label = (res: Res, r: Res["rows"][number]) =>
-  `${r.values.player ?? ""}|${w.team(res, r)}|${r.values.season ?? ""}`;
 
 describe("player records (roster / starters only / bench only, each highest and lowest)", () => {
   it("highest score by a starter, by anyone on the roster, and by a benched player", async () => {
@@ -264,8 +260,6 @@ describe("response cache keyed by data_version (doc §3.1)", () => {
     expect((await runRecord(w.db, w.leagueId, "score.high", { seasons: "2031" })).dataVersion).toBe(
       only31.dataVersion
     );
-    void recordCache;
-    void label;
 
     // bumping the record's own metric version changes the key (and only that record's)
     const def = getRecordDef("score.high") as { version?: number };

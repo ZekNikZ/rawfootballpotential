@@ -122,8 +122,6 @@ const SPECS: Record<string, Spec> = {
   },
 };
 
-export const EXTRA_TEAM_WEEK_IDS: readonly string[] = Object.keys(SPECS);
-
 /** The base rows (rec_team_week plus what the specs need), before scope / week / franchise filters. */
 export function teamWeekBase(ctx: RunContext): SQL {
   return sql`

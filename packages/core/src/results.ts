@@ -96,36 +96,3 @@ export function buildGameResults(games: readonly Game[]): GameResultRow[] {
 }
 
 export type MedianMode = "default" | "include" | "exclude" | "only";
-
-/** The median filter as a row predicate (doc §3.2): the same rule the SQL layer applies. */
-export function medianFilter(
-  mode: MedianMode,
-  medianEnabled: boolean
-): (r: { kind: GameResultKind }) => boolean {
-  switch (mode) {
-    case "include":
-      return () => true;
-    case "exclude":
-      return (r) => r.kind === "h2h";
-    case "only":
-      return (r) => r.kind === "median";
-    case "default":
-      return (r) => r.kind === "h2h" || medianEnabled;
-  }
-}
-
-export interface Tally {
-  w: number;
-  l: number;
-  t: number;
-}
-
-export function tally(rows: readonly { result: ResultValue }[]): Tally {
-  const out = { w: 0, l: 0, t: 0 };
-  for (const r of rows) {
-    if (r.result === "W") out.w++;
-    else if (r.result === "L") out.l++;
-    else out.t++;
-  }
-  return out;
-}
