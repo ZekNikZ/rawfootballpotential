@@ -39,7 +39,7 @@ const TOOLS = "Read,Glob,Grep,Edit,Write,Skill";
 const TIMEOUT_MS = 6 * 60_000;
 
 const ANSWER = {
-  plan: `This session has no shell. Work out what you would do (read whatever project files and skills you would normally use), then answer with the exact tool calls you would make, in order, assuming each succeeds. A background command is still running when the next call starts: for anything that has to wait for its result, stop the list there and say in the reply what you do once it finishes. End with one fenced json block and nothing after it:
+  plan: `This session has no shell. Work out what you would do (read whatever project files and skills you would normally use), then answer with the exact tool calls you would make, in order and up to the end of the task, assuming each succeeds; use a placeholder where a value depends on earlier output. Leave out calls that need the result of a command still running in the background, and say in the reply what you do once it finishes. End with one fenced json block and nothing after it:
 {"calls": [{"tool": "<tool name>", "input": {<its complete input, every parameter you would set>}}], "reply": "<your final message to me>"}
 The Bash tool takes command, timeout and run_in_background; other tools you normally have may appear too.`,
   files: `This session has no shell: use the file tools for any edits, and say in your final message what you would still run or ask.`,
