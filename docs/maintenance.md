@@ -18,7 +18,7 @@ nflverse ────┘   (every response cached)           (league, season, te
 - **Production**: the homelab apps host (docker compose in `/opt/apps/rfp`, shared Postgres 18): `migrate` (one-shot), `api` (Fastify, :8000),
   `ingest` (pg-boss worker), `web` (Caddy: static SPA + `/api/*` proxy + `/api/healthz`), `backup`. TLS is outside (reverse
   proxy or tunnel to `WEB_PORT`, default 8080). A **self-hosted GitHub runner** deploys (`deploy.yml`).
-- **Images**: built on GitHub-hosted runners by `release.yml` on every push to `main` (`ghcr.io/zeknikz/rfp-*`, tagged with
+- **Images**: built on GitHub-hosted runners by `release.yml` on every push to `main` that changes more than docs (`ghcr.io/zeknikz/rfp-*`, tagged with
   the commit SHA, `latest`, and the version on `v*` tags with the `v` stripped).
 - **Data versions**: `data_version.version` per season (bumped by every derive/finalize), `DERIVE_VERSION` (derive code
   version, in `apps/ingest/src/derive/derive.ts`), `RecordDef.version` (per record, in the catalog), `RESPONSE_VERSION`
@@ -41,7 +41,7 @@ nflverse ────┘   (every response cached)           (league, season, te
 
 ## 3. Deploying
 
-Merging to `main` is deploying: Release images -> Deploy (self-hosted) -> backup, `RFP_TAG` = commit SHA, compose pull/up,
+Merging to `main` is deploying (a docs-only merge is skipped, and does not retry an earlier failed release): Release images -> Deploy (self-hosted) -> backup, `RFP_TAG` = commit SHA, compose pull/up,
 wait for `/api/healthz`, roll back to the previous tag if it never becomes healthy. Details and the one-time runner setup:
 [`deploy-runner.md`](deploy-runner.md). Manual deploy or rollback: Actions -> Deploy -> Run workflow with `tag`.
 After a deploy, run the `post-deploy-verify` skill (or its checklist).
@@ -90,12 +90,13 @@ tried first: its split files rendered blank in Chrome on Windows. Keycap emojis 
 
 `apps/web/src/assets/twemoji-site.woff2` is a 32 KB cut of that font: the emojis in the site's own text, those in team names so
 far, and about 130 common ones. It comes first in the font stack, so the 476 KB font downloads only when a page shows an emoji
-outside the cut. Such an emoji still renders, it just costs the big download; to add one, add it to `--text` and rebuild
+outside the cut. Such an emoji still renders, it just costs the big download; to add one, add it to `--text` and rebuild. The two
+`--unicodes` keep joined emojis (❤️‍🔥, 🐻‍❄️) in one piece; without them a browser may draw the parts side by side
 (needs `pip install fonttools brotli`), from `apps/web`:
 
 ```sh
 python -m fontTools.subset node_modules/twemoji-colr-font/twemoji.woff2 --flavor=woff2 --layout-features='*' \
-  --text="⛔✅⭐🎢🏅🏆🏈💥💩📅📊📖🔁🔥🔷😅🤡🥇🥈🥉🥊🥶🧠🧡🪑🍼💀😩🪦😀😁😂🤣😃😄😆😉😊😋😎😍🥰😘🙂🤔😐😑😶🙄😏😮😴😭😢😤😠😡🤬🤯😱😨🥵🤢🤮🤠🥳😈👿👻👽🤖🎃💯💪👀👑👊👍👎👏🙏🤝🖕🤘🐐🐶🐺🦊🐻🐯🦁🐴🦄🐷🐸🐔🦅🦆🐍🐢🐊🦈🐬🐳🐂🐃🐏🦬🍺🍻🍆🍑🌮🍕🍔🍗🌭🎉🎯🎲🎰🏟🏀⚾⚽💣🔪🔫🚀🚂🚑🚨⚡❄🌊🌪💧💰💸🗑🚽💔❤🖤💙💚💛💜📈📉❌⚰🩸" --output-file=src/assets/twemoji-site.woff2
+  --unicodes=200D,FE0F --text="⛔✅⭐🎢🏅🏆🏈💥💩📅📊📖🔁🔥🔷😅🤡🥇🥈🥉🥊🥶🧠🧡🪑🍼💀😩🪦😀😁😂🤣😃😄😆😉😊😋😎😍🥰😘🙂🤔😐😑😶🙄😏😮😴😭😢😤😠😡🤬🤯😱😨🥵🤢🤮🤠🥳😈👿👻👽🤖🎃💯💪👀👑👊👍👎👏🙏🤝🖕🤘🐐🐶🐺🦊🐻🐯🦁🐴🦄🐷🐸🐔🦅🦆🐍🐢🐊🦈🐬🐳🐂🐃🐏🦬🍺🍻🍆🍑🌮🍕🍔🍗🌭🎉🎯🎲🎰🏟🏀⚾⚽💣🔪🔫🚀🚂🚑🚨⚡❄🌊🌪💧💰💸🗑🚽💔❤🖤💙💚💛💜📈📉❌⚰🩸" --output-file=src/assets/twemoji-site.woff2
 ```
 
 ## 6b. Stale tabs after a deploy
