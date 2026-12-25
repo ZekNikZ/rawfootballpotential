@@ -34,14 +34,14 @@ afterAll(async () => {
   await close?.();
 });
 
-it("the daily job keeps the inactive starters of completed weeks", async () => {
+it("the daily job and an admin recompute keep the inactive starters of completed weeks", async () => {
   const client = new SleeperClient(new RawStore(db), new RateLimiter(100_000));
   const [lg] = await db
     .insert(league)
     .values({ slug: "fx", name: "Fixture", type: "redraft" })
     .returning();
   await syncPlayers(db, client, hours(1));
-  await bootstrapSleeperSeason(db, client, {
+  const leagueSeasonId = await bootstrapSleeperSeason(db, client, {
     leagueId: lg!.id,
     externalId: FIXTURE_2030.leagueId,
   });
@@ -58,11 +58,16 @@ it("the daily job keeps the inactive starters of completed weeks", async () => {
   );
 
   const handlers = createHandlers({ db, client });
-  for (let run = 1; run <= 2; run++) {
-    await handlers.daily({});
+  const runs = [
+    () => handlers.daily({}),
+    () => handlers.daily({}),
+    () => handlers.recompute({ leagueSeasonId, renormalize: true }),
+  ];
+  for (const [i, run] of runs.entries()) {
+    await run();
     const { rows } = await db.execute<{ dead: number }>(sql`
       select sum(s.asleep_starters)::int dead from team_week_stats s
       join team_week tw on tw.id = s.team_week_id where tw.week = 1`);
-    expect(rows[0]?.dead, `daily run ${run}`).toBeGreaterThan(0);
+    expect(rows[0]?.dead, `run ${i + 1}`).toBeGreaterThan(0);
   }
 });
