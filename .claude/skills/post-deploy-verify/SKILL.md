@@ -7,7 +7,8 @@ description: Verify the live RFP site after a merge/deploy and diagnose "it is b
 
 Quick path: run the `deploy-verifier` agent. Manual path:
 
-1. `gh run list --limit 6`: CI, Release images and Deploy for the merge commit are green; for Deploy,
+1. Runs still going? Wait with `bash .claude/skills/post-deploy-verify/wait-deploy.sh <merge-sha>` in the background, not the foreground.
+   `gh run list --limit 6`: CI, Release images and Deploy for the merge commit are green; for Deploy,
    `gh run view <id> --log | grep "healthy after"`. A red Deploy has rolled back (see its log); the site is still on the old version.
 2. `curl -s https://rawfootballpotential.com/api/healthz` -> `ok: true`, sensible `lastDaily` / `lastFinalize`.
 3. The front end: `/` references `assets/index-<hash>.js|css`; each must return 200 with the right content type.
