@@ -45,6 +45,10 @@ draft); `nfl-reference` 05:30; `season-rollover` 07:00 (finds a new Sleeper seas
 
 ## Server notes
 
+- The runner and the servers are firewalled from the dev machine: do not try SSH. Read the run log (`gh run view <id> --log-failed`) and give
+  the owner the exact command to run there. To test decryption on the runner (the deployer owns the key and the file, so the redirect must run
+  as it; the key path is in homelab-config's `docs/apps-platform.md`):
+  `sudo -u homelab-deployer env SOPS_AGE_KEY_FILE=<key> bash -c 'sops -d --input-type dotenv --output-type dotenv "$1" >/dev/null' _ <checkout>/secrets.sops.env && echo ok`.
 - The stack lives in `/opt/apps/rfp`. For operations that need the edge network,
   use `docker compose -p rfp -f compose.yaml -f compose.homelab.yaml`.
 - Production uses shared Postgres 18 at `postgres:5432` on the external `db`

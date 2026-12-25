@@ -8,7 +8,8 @@ description: Add or change a record/metric on the RFP site end to end (catalog e
 ## 0. Decide the shape (ask the owner if a case changes what is shown)
 
 Write the one-line definition first, including ties, byes, playoffs, two-week games (`span_weeks = 2`), which manager
-is shown, and whether in-progress seasons count. Anything ambiguous: ask, then record it in
+is shown, and whether in-progress seasons count. Anything the request leaves open: ask and wait for the answer before editing
+files (do not build it with defaults to be confirmed later), then record it in
 `docs/records-architecture.md` section 3.11.3 and in the record's `description` (shown under the picker).
 
 ## 1. Can it be computed from data that already exists?

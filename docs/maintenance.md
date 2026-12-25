@@ -15,9 +15,9 @@ nflverse ────┘   (every response cached)           (league, season, te
                                                     then bumps data_version  ─> prewarm of the record cache
 ```
 
-- **Production**: one VM (docker compose in `/opt/rfp`): `db` (Postgres 18), `migrate` (one-shot), `api` (Fastify, :8000),
+- **Production**: the homelab apps host (docker compose in `/opt/apps/rfp`, shared Postgres 18): `migrate` (one-shot), `api` (Fastify, :8000),
   `ingest` (pg-boss worker), `web` (Caddy: static SPA + `/api/*` proxy + `/api/healthz`), `backup`. TLS is outside (reverse
-  proxy or tunnel to `WEB_PORT`, default 8080). A **self-hosted GitHub runner** on the same VM deploys (`deploy.yml`).
+  proxy or tunnel to `WEB_PORT`, default 8080). A **self-hosted GitHub runner** deploys (`deploy.yml`).
 - **Images**: built on GitHub-hosted runners by `release.yml` on every push to `main` (`ghcr.io/zeknikz/rfp-*`, tagged with
   the commit SHA, `latest`, and the version on `v*` tags with the `v` stripped).
 - **Data versions**: `data_version.version` per season (bumped by every derive/finalize), `DERIVE_VERSION` (derive code
@@ -46,7 +46,7 @@ wait for `/api/healthz`, roll back to the previous tag if it never becomes healt
 [`deploy-runner.md`](deploy-runner.md). Manual deploy or rollback: Actions -> Deploy -> Run workflow with `tag`.
 After a deploy, run the `post-deploy-verify` skill (or its checklist).
 
-Things the workflow does **not** do: add new variables to `/opt/rfp/.env` (do it before merging a change that needs
+Things the workflow does **not** do: add new variables to `secrets.sops.env` (do it before merging a change that needs
 them), reverse migrations (they are additive on purpose), or change the reverse proxy.
 
 ## 4. Environment gotchas (these cost time once)
@@ -58,10 +58,10 @@ them), reverse migrations (they are additive on purpose), or change the reverse 
 - **Playwright**: the bundled Chromium is not installed; use the installed Chrome (`channel: "chrome"`, or
   `PW_CHROMIUM="C:/Program Files/Google/Chrome/Application/chrome.exe" pnpm --filter @rfp/web smoke`). The smoke test needs
   the API (`pnpm --filter @rfp/api dev`) and the web dev server (`pnpm --filter @rfp/web dev`) running.
-- **Dev database**: docker container `rfp-db-1`, host port 5433, credentials in the git-ignored root `.env`
-  (`DATABASE_URL`, `TEST_DATABASE_URL`). API tests use a real database. Never print `.env`.
+- **Dev database**: docker container `rfp-db-1`, `127.0.0.1:5432`, credentials in the git-ignored root `.env`
+  (`DATABASE_URL`). API tests use a real database. Never print `.env`.
 - **gh**: `gh auth login` is needed once per machine; PRs are normally merged by the owner, or by Claude when asked.
-- **Bootstrapping a new machine** (empty database): `docker compose up -d db` (host port 5433), put `POSTGRES_*`, `DATABASE_URL` and `TEST_DATABASE_URL` in the git-ignored `.env`, create the test database, `pnpm install`, `pnpm db:migrate`. Node 24 is required (`.nvmrc`). Then load the hand-made configuration and the data:
+- **Bootstrapping a new machine** (empty database): put `POSTGRES_*` and `DATABASE_URL` in the git-ignored `.env`, `docker compose up -d db` (port 5432), `pnpm install`, `pnpm db:migrate`. Node 24 is required (`.nvmrc`). Then load the hand-made configuration and the data:
   1. In production, Admin -> Site & changelog -> **Download configuration** (the same file is public, read-only and rate limited at `GET /api/config-export`: `curl -o rfp-config.json https://rawfootballpotential.com/api/config-export`) saves `rfp-config-<date>.json`: leagues and seasons (with the Sleeper league ids), thresholds, record settings, site text and Version History, managers and their Sleeper / ESPN accounts, franchise names and groupings, corrections and manual player links. No admin accounts, sessions, invites or ingested data. `pnpm ingest export-config [file]` writes the same file from any database.
   2. `pnpm ingest import-config <file> [--dry-run]` on the fresh database creates the leagues, **creates every Sleeper season from its league id** (calls Sleeper, cached) and applies the settings and people. Run it **before** the first sync: the sync then adopts the imported managers instead of creating placeholder "Manager N" ones. Without a file, create the league rows and first season by hand, as in `docs/cutover.md`.
   3. `pnpm ingest all`, then `pnpm ingest points`, then `pnpm ingest import-config <file>` again: the second run applies what needs synced seasons (franchise groupings, corrections, player links). It is idempotent; its report lists anything it could not apply yet. ESPN seasons are not created by it: import their bundles (`pnpm ingest espn <bundle>`) and run it once more.

@@ -38,8 +38,8 @@ pnpm --filter @rfp/web smoke                     # browser smoke (needs the stac
 
 New machine: `docs/maintenance.md` section 4 ("Bootstrapping a new machine"; the configuration file `import-config` loads is public at `GET /api/config-export`, or Admin -> Site & changelog -> Download).
 
-Dev DB: Postgres in docker (`rfp-db-1`, host port 5433); `.env` at the repo root has `DATABASE_URL` and
-`TEST_DATABASE_URL`. API tests run against a real database.
+Dev DB: Postgres in docker (`docker compose up -d db`, `127.0.0.1:5432`); `.env` at the repo root has `DATABASE_URL`, which the
+db, ingest and API tests also need (each creates and drops its own databases on that server).
 
 ## Hard rules
 
@@ -47,7 +47,8 @@ Dev DB: Postgres in docker (`rfp-db-1`, host port 5433); `.env` at the repo root
 - Mongo is gone from the code (the one-time migration and the parity harness were removed with `legacy/`); do not reintroduce it.
 - **Sleeper politeness:** well under 1000 calls/min, `players/nfl` at most once a day, cache every response in `raw_payload`.
 - **Do not guess record semantics.** If a case changes what a record shows (ties, byes, two-week games, playoffs,
-  which manager gets credit), ask the owner, then write the decision into the doc (section 3.11.3) and the record's description.
+  which manager gets credit), stop and ask the owner **before editing any file**; picking defaults and listing them afterwards is
+  guessing. Then write the decision into the doc (section 3.11.3) and the record's description.
 - Smallest change when something does not work; note deviations in the doc.
 - Work on a branch; commit/push/PR only when asked. Never push to `main` directly. Never force-push.
 - Commit trailers: `Co-Authored-By: <current model> <noreply@anthropic.com>` and the `Claude-Session:` line from the system reminder.
@@ -66,15 +67,16 @@ Dev DB: Postgres in docker (`rfp-db-1`, host port 5433); `.env` at the repo root
 
 ## Production and workflow facts
 
-- Live at https://rawfootballpotential.com on a homelab VM (docker compose in `/opt/rfp`, TLS outside the stack).
-  **A merge to `main` deploys** (unless it touches only `docs/`, `.claude/` or `*.md`): Release images (GitHub-hosted) -> Deploy (self-hosted runner on the VM,
+- Live at https://rawfootballpotential.com on the homelab apps host (docker compose in `/opt/apps/rfp`, TLS outside the stack).
+  **A merge to `main` deploys** (unless it touches only `docs/`, `.claude/` or `*.md`): Release images (GitHub-hosted) -> Homelab deploy (self-hosted runner,
   `.github/workflows/deploy.yml`): backup, `RFP_TAG` = commit SHA, compose pull/up, wait for `/api/healthz`, automatic
   rollback if unhealthy. Migrations run first and are never reversed.
 - Cache busting: bump a record's `version` in the catalog when its output changes; bump `DERIVE_VERSION` when derive
   changes. See `docs/maintenance.md` section 2. Every record needs a description (a test enforces it).
 - Version History is data (`site_config.changelog`), added through a migration or the admin.
 - Emojis come from a bundled Twemoji font (credit line in the nav; keep it).
-- The dev machine is Windows + Git Bash: no python or pkill, big heredocs fail (use the Write tool), Playwright needs the
+- The Linux dev VM has no `rg`, `jq` or `psql`; `node` may need nvm's bin directory on PATH.
+- The other dev machine is Windows + Git Bash: no python or pkill, big heredocs fail (use the Write tool), Playwright needs the
   installed Chrome. More in `docs/maintenance.md` section 4.
 - Open work is in `docs/TODO_TASKS.md`; keep it current.
 

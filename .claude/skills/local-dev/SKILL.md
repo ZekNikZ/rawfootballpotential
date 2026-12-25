@@ -32,8 +32,8 @@ Keep to the Sleeper rules in `CLAUDE.md` (well under 1000 calls/min, `players/nf
 
 - Node 24 (`.nvmrc`) and pnpm 11 (Node 22 also ran everything verified here, with an "Unsupported engine" warning).
 - A Postgres (production runs 18; 16 was verified):
-  - Docker: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST_PORT=5433` in `.env`, then
-    `docker compose up -d db` (only the `db` service). Port 5433 on 127.0.0.1.
+  - Docker: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` in `.env`, then
+    `docker compose up -d db` (only the `db` service). Port 5432 on 127.0.0.1.
   - No Docker (cloud container, root): `service postgresql start`, then
     `su postgres -c "psql -c \"create user rfp with password '<local-only-password>' superuser\" -c 'create database rfp owner rfp'"`.
     Port 5432.
@@ -45,12 +45,11 @@ Keep to the Sleeper rules in `CLAUDE.md` (well under 1000 calls/min, `players/nf
 ## 2. `.env` (repo root, git-ignored, never committed or printed)
 
 ```
-DATABASE_URL=postgres://rfp:<password>@localhost:<5432|5433>/rfp
+DATABASE_URL=postgres://rfp:<password>@localhost:5432/rfp
 PORT=8000
 PUBLIC_URL=http://localhost:5173
 EXTRA_ORIGINS=http://localhost:5173
 LOG_LEVEL=info
-# TEST_DATABASE_URL=...   only for `pnpm test` (API tests use a real database)
 # BETTER_AUTH_SECRET=...  only for the admin UI: `openssl rand -base64 32`
 ```
 
