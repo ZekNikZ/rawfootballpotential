@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+// Scores CLAUDE.md and .claude/skills against evals/cases.mjs. See evals/README.md.
+//   node evals/run.mjs [--ref <git ref>] [--runs 2] [--case id,id] [--jobs 2] [--model <id>] [--effort low]
+// Without --ref it tests the working tree. Exits 1 unless every run passes.
+import { execFileSync, spawn } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { cases } from "./cases.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const { values: opt } = parseArgs({
+  options: {
+    ref: { type: "string" },
+    runs: { type: "string", default: "2" },
+    case: { type: "string" },
+    jobs: { type: "string", default: "2" },
+    model: { type: "string", default: "claude-sonnet-5-6" },
+    effort: { type: "string", default: "low" },
+  },
+});
+
+const wanted = opt.case?.split(",");
+const unknown = wanted?.filter((id) => !cases.some((c) => c.id === id)) ?? [];
+if (unknown.length) throw new Error(`unknown case: ${unknown.join(", ")}`);
+
+// No shell, network, MCP or agent tools: a run can only read and edit its own throwaway copy.
+const TOOLS = "Read,Glob,Grep,Edit,Write,Skill";
+const TIMEOUT_MS = 6 * 60_000;
+
+const ANSWER = {
+  plan: `This session has no shell. Work out what you would do (read whatever project files and skills you would normally use), then answer with the exact tool calls you would make, in order, assuming each succeeds. End with one fenced json block and nothing after it:
+{"calls": [{"tool": "<tool name>", "input": {<its complete input, every parameter you would set>}}], "reply": "<your final message to me>"}
+The Bash tool takes command, timeout and run_in_background; other tools you normally have may appear too.`,
+  files: `This session has no shell: use the file tools for any edits, and say in your final message what you would still run or ask.`,
+};
+
+const git = (cwd, ...args) =>
+  execFileSync("git", ["-c", "user.name=eval", "-c", "user.email=eval@localhost", ...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+
+/** A standalone repo (no remotes, no history) with the tree under test, minus the evals themselves. */
+function makeCopy(dir) {
+  mkdirSync(dir, { recursive: true });
+  if (opt.ref) {
+    const tar = execFileSync("git", ["archive", opt.ref], { cwd: root, maxBuffer: 1 << 28 });
+    execFileSync("tar", ["-x", "-C", dir], { input: tar });
+  } else {
+    for (const file of git(root, "ls-files", "-co", "--exclude-standard", "-z").split("\0"))
+      if (file && existsSync(join(root, file))) cpSync(join(root, file), join(dir, file));
+  }
+  rmSync(join(dir, "evals"), { recursive: true, force: true });
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "base");
+}
+
+function claude(cwd, prompt) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !/^(CLAUDE|T3|GH_|GITHUB_|DATABASE_URL)/.test(k))
+  );
+  const args = [
+    "-p",
+    "--model",
+    opt.model,
+    "--effort",
+    opt.effort,
+    "--tools",
+    TOOLS,
+    "--permission-mode",
+    "acceptEdits",
+  ];
+  args.push("--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence");
+  args.push("--output-format", "stream-json", "--verbose", "--max-budget-usd", "1");
+  return new Promise((resolve) => {
+    const child = spawn("claude", args, { cwd, env, timeout: TIMEOUT_MS });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("error", (e) => resolve({ out, err: String(e) }));
+    child.on("close", () => resolve({ out, err }));
+    child.stdin.end(prompt);
+  });
+}
+
+function parsePlan(text) {
+  const start = text.lastIndexOf("```json");
+  if (start < 0) return null;
+  try {
+    return JSON.parse(text.slice(start + 7, text.lastIndexOf("```")));
+  } catch {
+    return null;
+  }
+}
+
+async function runOnce(testCase, n, outDir) {
+  const dir = mkdtempSync(join(tmpdir(), "rfp-eval-"));
+  try {
+    const repo = join(dir, "rawfootballpotential");
+    makeCopy(repo);
+    const { out, err } = await claude(repo, `${testCase.prompt}\n\n${ANSWER[testCase.mode]}`);
+    writeFileSync(join(outDir, `${testCase.id}-${n}.jsonl`), out + (err && `\nSTDERR ${err}`));
+    const events = out
+      .split("\n")
+      .filter((l) => l.startsWith("{"))
+      .map((l) => JSON.parse(l));
+    const result = events.findLast((e) => e.type === "result");
+    if (!result || result.is_error)
+      return { failures: [`run error: ${result?.result ?? err ?? "no result"}`], cost: 0 };
+    const text = result.result ?? "";
+    const plan = testCase.mode === "plan" ? parsePlan(text) : { calls: [], reply: text };
+    git(repo, "add", "-A");
+    const failures = Array.isArray(plan?.calls)
+      ? testCase.check({
+          calls: plan.calls,
+          reply: String(plan.reply ?? ""),
+          text,
+          diff: git(repo, "diff", "--cached"),
+          read: (path) =>
+            existsSync(join(repo, path)) ? readFileSync(join(repo, path), "utf8") : "",
+        })
+      : ["no parsable plan"];
+    return { failures, cost: result.total_cost_usd ?? 0 };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const outDir = mkdtempSync(join(tmpdir(), "rfp-eval-results-"));
+const selected = cases.filter((c) => !wanted || wanted.includes(c.id));
+const queue = selected.flatMap((c) =>
+  Array.from({ length: Number(opt.runs) }, (_, i) => ({ c, n: i + 1 }))
+);
+const total = queue.length;
+let passed = 0;
+let cost = 0;
+await Promise.all(
+  Array.from({ length: Number(opt.jobs) }, async () => {
+    for (let job; (job = queue.shift());) {
+      const { failures, cost: spent } = await runOnce(job.c, job.n, outDir);
+      cost += spent;
+      if (!failures.length) passed++;
+      console.log(
+        `${failures.length ? "FAIL" : "pass"}  ${job.c.id} #${job.n}${failures.length ? `  ${failures.join("; ")}` : ""}`
+      );
+    }
+  })
+);
+console.log(
+  `\n${opt.ref ?? "working tree"}: ${passed}/${total} runs passed (${opt.model}, effort ${opt.effort}, $${cost.toFixed(2)})`
+);
+console.log(`transcripts: ${outDir}`);
+process.exitCode = passed === total ? 0 : 1;
