@@ -21,7 +21,6 @@ export const MEDIAN_MODES = ["default", "include", "exclude", "only"] as const;
 
 export const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF", "DL", "LB", "DB"] as const;
 export const SLOT_FILTERS = ["starter", "bench", "ir", "taxi"] as const;
-export type SlotFilter = (typeof SLOT_FILTERS)[number];
 
 /** Filters a record may support; the catalog tells the UI which controls to show. */
 export const FILTER_KEYS = [

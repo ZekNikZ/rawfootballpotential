@@ -1,7 +1,6 @@
 import {
   bumpDataVersion,
   franchise,
-  league,
   leagueSeason,
   manager,
   managerIdentity,
@@ -243,6 +242,4 @@ export function registerPeopleRoutes(app: FastifyInstance, deps: AdminDeps) {
     await bumpDataVersion(db, [ts.ts.leagueSeasonId]);
     return after;
   });
-
-  void league;
 }

@@ -25,17 +25,6 @@ export type JobName =
 type SyncKind = (typeof syncRun.$inferInsert)["kind"];
 type SeasonStatus = (typeof leagueSeason.$inferSelect)["status"];
 
-export const JOB_KIND: Record<JobName, SyncKind> = {
-  live: "live",
-  daily: "daily",
-  finalize: "finalize",
-  "nfl-reference": "nfl_reference",
-  "season-rollover": "season_rollover",
-  recompute: "recompute",
-  "add-season": "backfill",
-  "import-espn": "import_espn",
-};
-
 export const jobPayload = z.object({
   leagueSeasonId: z.number().int().optional(),
   /** recompute: re-run normalize from the cached raw data first (admin corrections apply there), then derive. */

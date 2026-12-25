@@ -1,6 +1,6 @@
 import { leagueSeason, and, eq, sql } from "@rfp/db";
 import type { Db } from "@rfp/db";
-import { scopeCond, seasonCond, inList, type RankedRow } from "../records/context";
+import { scopeCond, seasonCond, type RankedRow } from "../records/context";
 import { resolveRows, type Entities } from "../records/entities";
 import { recordQuerySchema, selectSeasons, type MedianMode, type Scope } from "@rfp/core";
 
@@ -290,5 +290,3 @@ export async function placementHistory(db: Db, leagueId: number): Promise<Placem
     seasonsIncluded: [...new Set(points.map((p) => p.season))].sort((a, b) => a - b),
   };
 }
-
-void inList;

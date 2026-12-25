@@ -1,4 +1,3 @@
-import { adminInvite, adminUser, eq } from "@rfp/db";
 import type { AdminRole } from "@rfp/core/admin";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
@@ -122,7 +121,3 @@ export async function createAdminWorld(): Promise<AdminWorld> {
 }
 
 export const tokenOf = (link: string) => new URL(link).searchParams.get("token")!;
-
-void adminInvite;
-void adminUser;
-void eq;

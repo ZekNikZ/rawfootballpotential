@@ -10,7 +10,6 @@ import {
   override,
   playerTenure,
   playerWeek,
-  syncRun,
   teamSeason,
   teamSeasonWeek,
   teamWeek,
@@ -25,7 +24,6 @@ import {
   buildGameResults,
   buildTenures,
   derivePlacements,
-  median,
   optimalLineup,
   round3,
   weekStats,
@@ -121,7 +119,6 @@ export async function deriveSeason(db: Db, leagueSeasonId: number): Promise<Deri
     });
   }
   const results = buildGameResults(games);
-  const franchiseOf = (id: number) => teamById.get(id)!.franchiseId;
 
   // ---- Weekly stats (rank, z-score, all-play, median) over counted teams per complete week ----
   const counted = tw.filter((t) => complete.has(t.week) && t.counts);
@@ -559,9 +556,6 @@ export async function deriveSeason(db: Db, leagueSeasonId: number): Promise<Deri
       });
   });
 
-  void median;
-  void syncRun;
-  void franchiseOf;
   log.info(summary, "season derived");
   return summary;
 }
