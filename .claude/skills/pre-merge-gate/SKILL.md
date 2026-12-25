@@ -6,7 +6,7 @@ description: The checks to run, and the PR/merge routine, before anything reache
 # Before merging (a merge to `main` deploys to production)
 
 1. Work on a branch from an up-to-date `main`.
-2. The gate, all must pass (CI runs the same on GitHub-hosted runners):
+2. The gate, all must pass (CI runs the same, plus the migrations on an empty database):
 
    ```sh
    pnpm gate

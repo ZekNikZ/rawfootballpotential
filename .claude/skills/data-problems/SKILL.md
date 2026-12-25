@@ -11,14 +11,14 @@ description: Diagnose a wrong number on the RFP site, a stuck or failing job, a 
 2. `pnpm --filter @rfp/api show-record <id>` against the dev DB (or point `DATABASE_URL` at a restored copy of prod; never write to prod from a laptop).
 3. Every record is a plain query over `rec_*` views: read the engine in `apps/api/src/records/engines/`, then re-derive one row by hand with SQL.
 4. Check the definition in `docs/records-architecture.md` 3.11.3 first: many "wrong" numbers are a documented decision (two-week 2020 games, byes, ties, median handling, current-manager labels, bracket-based placements).
-5. Stale after a code change? The record's `version` was not bumped (`add-metric` step 7).
+5. Stale after a code change? The record's `version` was not bumped (`add-metric` step 7), or, if derive computes the value, `DERIVE_VERSION` was not (`docs/maintenance.md` section 2).
 6. If the source data is wrong (score, game type, placement) on a **Sleeper** season, the owner can add a correction in Admin with a reason; it survives re-ingest. ESPN seasons are not correctable: fix the bundle or importer and re-import.
 
 ## Jobs
 
 - Admin -> Jobs shows each run's log; `/api/healthz` shows the last `daily`/`finalize`.
 - Re-run from Admin -> Jobs, or `docker compose run --rm ingest node dist/cli.js job <name>` / `derive` / `sync --season <id>`.
-- Recompute with "re-normalize" re-reads cached `raw_payload` (no calls to Sleeper) and re-applies corrections.
+- Recompute with "re-normalize" re-reads cached `raw_payload` (Sleeper is called only for responses whose cached copy has expired) and re-applies corrections.
 - Sleeper errors: back off, never hammer; every response is cached in `raw_payload`.
 
 ## Players
