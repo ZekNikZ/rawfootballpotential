@@ -25,7 +25,8 @@ description: The checks to run, and the PR/merge routine, before anything reache
    `gh pr checks <n> --watch --fail-fast` **as a background command** (or your harness's PR watcher) and keep working.
 5. Merge only when asked (`gh pr merge <n> --merge`). Then run
    `bash .claude/skills/post-deploy-verify/wait-deploy.sh <merge-sha>` **as a background command** (Release images + Deploy take 3-8 minutes;
-   never block on them in the foreground or poll by hand, and do not batch other tool calls behind the wait), then `post-deploy-verify`. A red Deploy has rolled back automatically.
+   never block on them in the foreground or poll by hand, and do not batch other tool calls behind the wait), then `post-deploy-verify`.
+   A merge that starts no Release images run has nothing to wait for. A red Deploy has rolled back automatically.
 6. Update `docs/TODO_TASKS.md`, `CLAUDE.md` and the skills if the change affects them (`docs-keeper` agent).
 7. User-visible release? -> `changelog-entry` skill.
 

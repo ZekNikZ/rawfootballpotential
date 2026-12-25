@@ -1,4 +1,8 @@
 name: Homelab deploy
+# wait-deploy.sh finds the deploy of a given release by this title.
+run-name: >-
+  Deploy ${{ inputs.tag || github.event.workflow_run.head_sha }}
+  (${{ inputs.tag && 'manual' || format('release {0}.{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) }})
 
 # The image workflow must publish an image tagged with its full commit SHA.
 on:
